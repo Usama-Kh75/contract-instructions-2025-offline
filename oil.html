@@ -1447,8 +1447,10 @@
       cursor: pointer;
     }
 
+    /* --gold-text, not --accent-gold: small gold text on the card fails
+       contrast in light mode (3.06:1) */
     .toolbar a:hover, .toolbar .zoom-link:hover {
-      color: var(--accent-gold);
+      color: var(--gold-text);
     }
 
     /* the whole page, fitted — it used to be cut at 380px, which showed

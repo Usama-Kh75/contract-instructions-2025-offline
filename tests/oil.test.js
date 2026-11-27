@@ -154,6 +154,41 @@ async function run(dev, browser) {
   if (dev.phone) {
     check('لا تمرير أفقي على الهاتف', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   }
+
+  // تحويم روابط شريط الأدوات فوق صورة الصفحة: كان --accent-gold (3.06:1 نهاراً).
+  // القاعدة نفسها تُقرأ من ورقة الأنماط، ولونها يُقاس على خلفية الشريط الفعلية.
+  const hover = await pg.evaluate(() => {
+    let rule = null;
+    for (const s of document.styleSheets) {
+      let rules;
+      try { rules = s.cssRules; } catch (e) { continue; } // ورقة خارجية لا تُقرأ قواعدها
+      for (const r of rules) {
+        if (r.selectorText && r.selectorText.includes('.toolbar a:hover')) rule = r.style.getPropertyValue('color').trim();
+      }
+    }
+    const bar = document.querySelector('.toolbar');
+    const probe = document.createElement('span');
+    probe.style.color = rule;
+    bar.appendChild(probe);
+    const rgb = s => s.match(/[\d.]+/g).slice(0, 4).map(Number);
+    const fg = rgb(getComputedStyle(probe).color);
+    probe.remove();
+    let el = bar, bg;
+    while (el) {
+      const c = rgb(getComputedStyle(el).backgroundColor);
+      if (c.length < 4 || c[3] > 0) { bg = c; break; }
+      el = el.parentElement;
+    }
+    bg = bg || [255, 255, 255];
+    const lum = c => {
+      const v = c.slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+      return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    };
+    const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+    return { rule, ratio: Math.round((a + 0.05) / (b + 0.05) * 100) / 100 };
+  });
+  check('تحويم روابط شريط الأدوات بالذهبي الغامق وتباينه 4.5 على الأقل', hover.rule === 'var(--gold-text)' && hover.ratio >= 4.5, hover);
+
   check('لا أخطاء في الصفحة', errors.length === 0, errors);
   await pg.close();
 
