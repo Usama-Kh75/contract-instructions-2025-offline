@@ -94,6 +94,23 @@ async function run(dev, browser) {
     return { n: ids.length, allOil: ids.every(id => id.startsWith('oil-')) };
   });
   check('بحث «التأمينات الأولية» يجد بنوداً من النظام', found.n > 0 && found.allOil, found);
+  // «على» و«إلى» تُهملان في البحث: كانت القائمة بصيغتهما الأصلية والبحث
+  // يقارن بعد التطبيع («علي» و«الي»)، فتُشترطان في كل بند. بند نصه بلا
+  // «علي» ولا «الي» يجب أن يبقى في النتائج حين تُضاف إليه إحداهما.
+  const stop = await pg.evaluate(() => {
+    const text = x => x.title + ' ' + x.official + ' ' + x.explain + ' ' + x.keywords + ' ' + x.meta;
+    const cand = idx.find(x => !text(x).includes('علي') && !text(x).includes('الي') && q(x.c.title).split(' ').some(w => w.length > 3));
+    if (!cand) return { none: true };
+    const word = q(cand.c.title).split(' ').find(w => w.length > 3);
+    const has = v => search(v).some(c => c.id === cand.c.id);
+    return { word, id: cand.c.id, plain: has(word), ala: has(word + ' على'), ila: has('إلى ' + word) };
+  });
+  check('«على» و«إلى» لا تُشترطان في نتائج البحث', !stop.none && stop.plain && stop.ala && stop.ila, stop);
+  // حجم صور الصفحات في بطاقة التثبيت من بيانات الوثيقة: كان نصاً ثابتاً
+  // بحجم صور التعليمات (31 م.ب) فظهر في صفحة النظام وصوره 5 م.ب
+  const html = { oil: fs.readFileSync(path.join(ROOT, 'oil.html'), 'utf8'), main: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') };
+  check('حجم صور الصفحات بعد التثبيت: 5 م.ب في النظام و31 في التعليمات',
+    html.oil.includes("'احفظ صور الصفحات (5 م.ب)'") && !html.oil.includes('31 م.ب') && html.main.includes("'احفظ صور الصفحات (31 م.ب)'"));
   const misses = await pg.evaluate(async () => {
     localStorage.removeItem('cic2025-oil-misses');
     const before = localStorage.getItem('cic2025-misses');

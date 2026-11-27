@@ -236,7 +236,7 @@
     .brand-text span {
       font-size: 0.76rem;
       font-weight: 700;
-      color: var(--accent-gold);
+      color: var(--gold-text);
     }
 
     .topbar-end {
@@ -497,7 +497,7 @@
       display: block;
       font-size: 0.78rem;
       font-weight: 900;
-      color: var(--accent-gold);
+      color: var(--gold-text);
       text-transform: uppercase;
       letter-spacing: 0.5px;
       margin-bottom: 4px;
@@ -864,7 +864,7 @@
     .pagebtn:hover:not(:disabled) {
       background: var(--mint);
       border-color: var(--mint-border);
-      color: var(--primary);
+      color: var(--mint-text);
       transform: translateY(-1px);
     }
 
@@ -1700,7 +1700,7 @@
       gap: 8px;
       border: 1px solid var(--mint-border);
       border-radius: var(--radius-md);
-      color: var(--primary);
+      color: var(--mint-text);
       background: var(--mint);
       text-decoration: none;
       font-weight: 900;
@@ -2108,7 +2108,7 @@
       <form class="search-card" id="searchForm">
         <label for="searchInput">اكتب استفسارك أو المصطلح القانوني:</label>
         <div class="search-input-wrapper">
-          <span class="search-icon">🔍</span>
+          <span class="search-icon" aria-hidden="true">🔍</span>
           <input class="search-input" id="searchInput" autocomplete="off" aria-describedby="searchTip" />
           <button class="btn-clear" id="clearSearch" type="button" title="مسح" aria-label="مسح البحث">✕</button>
           <button class="btn-submit" type="submit">بحث فوري</button>
@@ -11306,10 +11306,14 @@
       return a.pdfPage - b.pdfPage;
     }
 
+    // normalized the same way as the query: written raw, «على» and «إلى»
+    // never matched, since the query reaches here as «علي» and «الي»
+    const STOPWORDS = new Set(['هل', 'ما', 'من', 'في', 'عن', 'هي', 'على', 'إلى'].map(q));
+
     function search(value) {
       const nq = q(value);
       if (!nq) return [];
-      const tokens = nq.split(' ').filter(t => t.length > 1 && !['هل', 'ما', 'من', 'في', 'عن', 'هي', 'على', 'إلى'].includes(t));
+      const tokens = nq.split(' ').filter(t => t.length > 1 && !STOPWORDS.has(t));
 
       return idx.map(x => {
         const { title, official, explain, keywords, meta } = x;
@@ -11922,7 +11926,7 @@
       // The app itself works offline once installed; the 168 page scans do
       // not come with it. Offer them right here, still on an explicit press.
       const offerPages = (msg = '✔ ثُبّت التطبيق. لعرض صور الصفحات الأصلية بلا إنترنت أيضاً احفظها الآن.') => {
-        go.textContent = 'احفظ صور الصفحات (31 م.ب)';
+        go.textContent = 'احفظ صور الصفحات (5 م.ب)';
         go.disabled = false;
         go.hidden = false;
         text.textContent = msg;
