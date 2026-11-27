@@ -490,12 +490,14 @@ async function run(dev, browser) {
     const bar = document.querySelector('.topbar').getBoundingClientRect().bottom;
     const r = document.querySelector('#sourcePanel .quote blockquote').getBoundingClientRect();
     const h = document.querySelector('#sourcePanel .source-head').getBoundingClientRect();
-    const pressed = [...document.querySelectorAll('.result-card')].filter(b => b.getAttribute('aria-pressed') === 'true');
+    const pressed = [...document.querySelectorAll('.result-card')].filter(b => b.getAttribute('aria-current') === 'true');
     return { quoteTop: Math.round(r.top), headTop: Math.round(h.top), bar: Math.round(bar), vh: innerHeight, pressed: pressed.length, isSel: pressed[0] && pressed[0].classList.contains('selected') };
   });
   check('اختيار نتيجة يُظهر عنوان البند ونصه تحت الشريط العلوي',
     picked.headTop >= picked.bar && picked.quoteTop >= picked.bar && picked.quoteTop < picked.vh, picked);
-  check('البطاقة المختارة وحدها aria-pressed', picked.pressed === 1 && picked.isSel, picked);
+  check('البطاقة المختارة وحدها aria-current', picked.pressed === 1 && picked.isSel, picked);
+  await sleep(300);
+  check('قارئ الشاشة يسمع عدد النتائج (srStatus)', await pg.evaluate(() => /نتيجة|نتائج|نتيجتان/.test(document.getElementById('srStatus').textContent)));
 
   // نافذة التكبير: الصفحة خلفها لا تتمرر
   const y0 = await pg.evaluate(() => Math.round(scrollY));

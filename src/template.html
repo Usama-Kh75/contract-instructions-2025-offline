@@ -1429,8 +1429,10 @@
       color: var(--text-muted);
     }
 
+    /* --mint-text, not --primary: --primary fails contrast on the dark
+       card (2.8:1), the same reason as .ref-link below */
     .toolbar a, .toolbar .zoom-link {
-      color: var(--primary);
+      color: var(--mint-text);
       text-decoration: none;
       font-size: 0.8rem;
       font-weight: 900;
@@ -1736,6 +1738,19 @@
     /* the page behind the enlarged view stays where the reader left it: a
        wheel over the picture used to scroll it away underneath */
     html.lightbox-open { overflow: hidden; }
+
+    /* read by a screen reader, not shown */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
     .lightbox-body { overscroll-behavior: contain; }
 
     .lightbox-header {
@@ -2167,8 +2182,8 @@
     </section>
 
     <!-- Search Results Workspace -->
-    <!-- only the count is announced: a live region on the whole workspace
-         read every card and the clause text aloud on each search -->
+    <!-- only the count is announced (#srStatus, below): a live region on the
+         whole workspace read every card and the clause text aloud -->
     <section class="workspace" id="workspace">
       <div>
         <div class="result-summary">
@@ -2177,7 +2192,7 @@
             <h2 id="queryTitle"></h2>
             <button type="button" class="back-inline" id="navBackInline" hidden></button>
           </div>
-          <span class="count" id="resultCount" role="status" aria-live="polite"></span>
+          <span class="count" id="resultCount"></span>
         </div>
         <div class="result-list" id="resultList"></div>
       </div>
@@ -2228,6 +2243,11 @@
 
   <!-- Toast Notification for Copying -->
   <div class="toast" id="toastNotification" role="status" aria-live="polite">📋 تم نسخ السند القانوني بنجاح!</div>
+
+  <!-- the result count, spoken. Outside the workspace on purpose: that is
+       display:none until the first search, and a live region that appears
+       and changes in one step is not announced -->
+  <div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
 
   <!-- Footer -->
   <footer>
@@ -4080,6 +4100,27 @@
     }
 
     // --- Render Search Results ---
+    // The count is written twice in one drawing (a first figure, then the
+    // breakdown); speak only the last, once, and after clearing, so the same
+    // count after a new search is still spoken.
+    let announceTimer = 0;
+    function announceCount() {
+      const sr = document.getElementById('srStatus');
+      clearTimeout(announceTimer);
+      sr.textContent = '';
+      announceTimer = setTimeout(() => { sr.textContent = document.getElementById('resultCount').textContent; }, 150);
+    }
+
+    // the chosen card says so on screen (.selected) and to a screen reader
+    // (aria-current: one item of a set, not an on/off toggle)
+    function markSelected(id) {
+      document.querySelectorAll('.result-card').forEach(b => {
+        const on = b.dataset.id === id;
+        b.classList.toggle('selected', on);
+        if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+      });
+    }
+
     // record: only a fresh search logs a miss. Every other redraw (back to a
     // query, «مسح السجل», showing loose matches) logged it again, so the log
     // could never be cleared and the count grew with each return.
@@ -4125,6 +4166,7 @@
 
         list.append(e);
         renderSource(null);
+        announceCount();
         return;
       }
 
@@ -4132,8 +4174,6 @@
         const b = node('button', 'result-card' + (c.id === selectedId ? ' selected' : ''));
         b.type = 'button';
         b.dataset.id = c.id;
-        // the chosen card was marked by colour alone; say it to a screen reader
-        b.setAttribute('aria-pressed', String(c.id === selectedId));
         b.append(node('span', 'idx', String(i + 1).padStart(2, '0')));
 
         const body = node('span', '');
@@ -4319,16 +4359,16 @@
         : (parts.length ? parts.join('  ·  ') : 'لا نتيجة بهذه الصيغة');
 
       const selected = shownResults.find(c => c.id === selectedId) || shownResults[0];
+      // the panel falls back to the first card (e.g. clauses added by a
+      // concept when the search itself found none): mark that card too
+      if (selected) { selectedId = selected.id; markSelected(selected.id); }
       renderSource(selected || null);
+      announceCount();
     }
 
     function selectResult(id) {
       selectedId = id;
-      document.querySelectorAll('.result-card').forEach(b => {
-        const on = b.dataset.id === id;
-        b.classList.toggle('selected', on);
-        b.setAttribute('aria-pressed', String(on));
-      });
+      markSelected(id);
       const chosen = shownResults.find(c => c.id === id) || results.find(c => c.id === id);
       renderSource(chosen);
 
@@ -4337,7 +4377,9 @@
       // a picture and had to scroll back up for the words they searched for.
       setTimeout(() => {
         const panel = document.getElementById('sourcePanel');
-        if (matchMedia('(min-width: 981px)').matches) {
+        // the stylesheet's own breakpoint: «min-width: 981px» missed a
+        // zoomed 980.5px window that the CSS still lays out side by side
+        if (!matchMedia('(max-width: 980px)').matches) {
           panel.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
           // the sticky top bar wraps to two rows on a phone; land below it
