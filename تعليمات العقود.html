@@ -148,6 +148,53 @@
       transition: background-color 0.3s ease, border-color 0.3s ease;
     }
 
+    /* Two documents, one app: the tabs sit under the bar and scroll away
+       with the page, so they take no height from a phone while reading */
+    .doc-tabs {
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .doc-tabs-inner {
+      width: min(1200px, calc(100% - 32px));
+      margin: auto;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    .doc-tab {
+      padding: 10px 14px 8px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      text-decoration: none;
+      white-space: nowrap;
+      border-bottom: 3px solid transparent;
+    }
+
+    .doc-tab:hover {
+      color: var(--primary-light);
+    }
+
+    .doc-tab[aria-current="page"] {
+      color: var(--mint-text);
+      border-bottom-color: var(--accent-gold);
+    }
+
+    /* on a phone the two names do not fit side by side: equal halves, and a
+       long name wraps rather than being cut off */
+    @media (max-width: 560px) {
+      .doc-tab {
+        flex: 1;
+        text-align: center;
+        white-space: normal;
+        padding: 9px 6px 7px;
+        font-size: 0.82rem;
+        line-height: 1.35;
+      }
+    }
+
     .topbar-content {
       width: min(1200px, calc(100% - 32px));
       min-height: 64px;
@@ -2012,6 +2059,10 @@
         <button class="btn-action theme-btn" id="themeToggle" type="button" title="تبديل الوضع الليلي/النهاري">🌓</button>      </div>
     </div>
   </header>
+
+  <nav class="doc-tabs" aria-label="الوثائق">
+    <div class="doc-tabs-inner"><a class="doc-tab" href="index.html" aria-current="page">تعليمات تنفيذ العقود 2025</a><a class="doc-tab" href="oil.html">النظام الداخلي لوزارة النفط</a></div>
+  </nav>
 
   <!-- Hero Section -->
   <section class="hero">
@@ -25504,8 +25555,8 @@
     }
   ],
   "integrity": "7d5f41fe",
-  "version": "1.28",
-  "releaseDate": "2026-11-03",
+  "version": "1.29",
+  "releaseDate": "2026-11-27",
   "credit": "إعداد المهندس أسامة خليل هاشم",
   "annexes": [
     {
@@ -25813,8 +25864,8 @@
     37
   ],
   "changes": [
-    "ابحث بألفاظ العمل مثل «العطاء الموزون» فيظهر البند الذي يقابلها، موسوماً بأن اللفظ لا يرد حرفياً في التعليمات.",
-    "شريط «مفهوم» أعلى النتائج: الألفاظ الأخرى للشيء نفسه أزرارٌ تبحث بها بضغطة، ثم تعود إلى بحثك بزر العودة."
+    "تبويب ثانٍ: النظام الداخلي الموحد لتعاقدات شركات وتشكيلات وزارة النفط، نصاً حرفياً بفصوله وبحثه وصور صفحاته وروابط مشاركة بنوده.",
+    "إحالات أخرى في التعليمات بصيغة «المادة (رقم/بند)» صارت روابط تنقلك إلى البند المقصود بضغطة."
   ]
 }</script>
 
@@ -25842,6 +25893,11 @@
         const t = m.target;
         if (t.dataset.hosted && !t.src.startsWith(HOSTED)) delete t.dataset.hosted;
       })).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['src'] });
+      // the other document's tab: a downloaded file travels alone, so the
+      // sibling page is reached on the published site
+      document.querySelectorAll('a.doc-tab:not([aria-current])').forEach(a => {
+        a.href = HOSTED + a.getAttribute('href');
+      });
       // images in the markup may have failed before this script ran
       document.querySelectorAll('img').forEach(img => {
         if (img.complete && img.naturalWidth === 0) retry(img);
@@ -26299,6 +26355,7 @@
     // The id is the clause's own, in Latin letters, so the link survives
     // WhatsApp intact instead of turning into %D8%A7…
     const SITE = 'https://usama-kh75.github.io/contract-instructions-2025-offline/';
+    // each document at its own page: the oil system's clauses live in oil.html
     const clauseLink = c => SITE + '#c/' + encodeURIComponent(c.id);
 
     function shareClause(c) {
@@ -26924,7 +26981,7 @@
         for (const name of await caches.keys()) {
           if (/^(cic2025-)?shell-/.test(name) && !shell) {
             shell = !!(await caches.match('./index.html', { cacheName: name })) ||
-                    !!(await caches.match('./', { cacheName: name }));
+                    ('index.html' === 'index.html' && !!(await caches.match('./', { cacheName: name })));
           }
         }
         // only the cache the worker serves pages from: a page anywhere else
@@ -27224,9 +27281,16 @@
     // 6 the number of a bare «المادة (N)». The middle and leading brackets
     // name the clause, so «الفقرة (ط) من البند (ثانيا) من المادة (16)»
     // reaches ثانياً / ط instead of stopping at the whole article.
-    const REF_RE = /(?:(?:البند|الفقرة|الفقرات|الفقرتين)\s*)?\(([^()]{1,40})\)\s*من\s*(?:(?:البند|الفقرة)\s*\(([^()]{1,40})\)\s*من\s*)?(?:المادة|الماده|ضوابط رقم)\s*\(([0-9٠-٩]+)\)|(?:\(([^()]{1,10})\)\s*من\s*(?:البند|الفقرة)\s*)?\(([^()]{1,40})\)\s*من\s*(?:هذه|هذا)\s*(?:المادة|الماده|البند|الفقرة|الضوابط|التعليمات)|(?:المادة|الماده|ضوابط رقم)\s*\(([0-9٠-٩]+)\)/g;
+    // 7 and 8: the oil system's «المادة (13/خامس عشر)», the number and the
+    // clause path in one bracket; 9 and 10 the same with no bracket at all,
+    // «المادة 4/ثانياً» and «بالمادة 12/أولاً/10». The bracketless path stops
+    // at a space, so the sentence after it is not swallowed.
+    // 11: a bare ordinal after «في», «ما ورد في أولاً من هذه المادة»; the
+    // resolver drops it unless the word is an ordinal of this article.
+    const REF_RE = /(?:(?:البند|الفقرة|الفقرات|الفقرتين)\s*)?\(([^()]{1,40})\)\s*من\s*(?:(?:البند|الفقرة)\s*\(([^()]{1,40})\)\s*من\s*)?(?:المادة|الماده|ضوابط رقم)\s*\(([0-9٠-٩]+)\)|(?:\(([^()]{1,10})\)\s*من\s*(?:البند|الفقرة)\s*)?\(([^()]{1,40})\)\s*من\s*(?:هذه|هذا)\s*(?:المادة|الماده|البند|الفقرة|الضوابط|التعليمات)|(?:المادة|الماده|ضوابط رقم)\s*\(([0-9٠-٩]+)\)|(?:المادة|الماده)\s*\(([0-9٠-٩]+)\s*\/\s*([^()]{1,40})\)|(?:المادة|الماده)\s*([0-9٠-٩]+)\s*\/\s*([^()\s\/]+(?:\s*\/\s*[^()\s\/]+)*)|(?<=في\s)([^\s()]{3,12})\s*من\s*هذه\s*(?:المادة|الماده)/g;
 
-    const ORD_RE = /^(?:اولا|ثانيا|ثالثا|رابعا|خامسا|سادسا|سابعا|ثامنا|تاسعا|عاشرا|حادي عشر|ثاني عشر|ثالث عشر|رابع عشر|خامس عشر)$/;
+    const ORDS = ['اولا', 'ثانيا', 'ثالثا', 'رابعا', 'خامسا', 'سادسا', 'سابعا', 'ثامنا', 'تاسعا', 'عاشرا', 'حادي عشر', 'ثاني عشر', 'ثالث عشر', 'رابع عشر', 'خامس عشر'];
+    const ORD_RE = new RegExp('^(?:' + ORDS.join('|') + ')$');
 
     // the print writes «سادسا"» with a quote standing in for the ending, and
     // «( ثانيا")» with stray spaces - strip anything that is not a letter,
@@ -27249,7 +27313,24 @@
       if (!head) return null;
       // a bare letter like (أ) names a sub-clause, not a top-level one
       if (!ORD_RE.test(head) && head.length > 2) return null;
-      const inHead = list.filter(c => segsOf(c.clause)[0] === head);
+      let inHead = list.filter(c => segsOf(c.clause)[0] === head);
+      // d: how deep the named clause sits. The oil system nests its ordinals
+      // under a letter, المادة (4) ج / ثانيا, and cites them as «المادة
+      // 4/ثانياً»; it also numbers some articles 1-3 and cites the third as
+      // «المادة (14/ثالثاً)». Both pointed at the top of the article.
+      let d = 0;
+      if (!inHead.length && ORD_RE.test(head)) {
+        const n = String(ORDS.indexOf(head) + 1);
+        inHead = list.filter(c => segsOf(c.clause)[0] === n);
+        if (!inHead.length) {
+          const groups = new Set(list.filter(c => { const s = segsOf(c.clause); return s[1] === head && s[0].length <= 2; }).map(c => segsOf(c.clause)[0]));
+          if (groups.size === 1) {
+            const g = [...groups][0];
+            inHead = list.filter(c => { const s = segsOf(c.clause); return s[0] === g && s[1] === head; });
+            d = 1;
+          }
+        }
+      }
       if (!inHead.length) return null;
       const prefix = (c, n) => String(c.clause).split(' / ').slice(0, n).join(' / ').trim();
 
@@ -27260,14 +27341,14 @@
         if (l && l.length <= 2 && !ORD_RE.test(l)) letter = l;
       }
       if (letter) {
-        const exactSub = inHead.find(c => { const s = segsOf(c.clause); return s.length === 2 && s[1] === letter; });
+        const exactSub = inHead.find(c => { const s = segsOf(c.clause); return s.length === 2 + d && s[1 + d] === letter; });
         if (exactSub) return { clause: exactSub, group: null };
-        const deeper = inHead.find(c => segsOf(c.clause)[1] === letter);
-        if (deeper) return { clause: deeper, group: prefix(deeper, 2) };
+        const deeper = inHead.find(c => segsOf(c.clause)[1 + d] === letter);
+        if (deeper) return { clause: deeper, group: prefix(deeper, 2 + d) };
       }
-      const exact = inHead.find(c => segsOf(c.clause).length === 1);
+      const exact = inHead.find(c => segsOf(c.clause).length === 1 + d);
       if (exact) return { clause: exact, group: null };
-      return { clause: inHead[0], group: prefix(inHead[0], 1) };
+      return { clause: inHead[0], group: prefix(inHead[0], 1 + d) };
     }
 
     // One resolution for every reference: the links inside the text and the
@@ -27276,7 +27357,7 @@
     function resolveRef(m, src, selfArticle, selfClause) {
       const annexWord = m[0].indexOf('ضوابط') >= 0;
       // «المادة (٣١)» is written in Arabic-Indic digits once in the print
-      const num = (m[3] || m[6] || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x0660) || undefined;
+      const num = (m[3] || m[6] || m[7] || m[9] || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x0660) || undefined;
 
       if (m[5] !== undefined && !m[4]) {
         // «(35/ ثالثاً/أ) من هذه التعليمات», «(٣١) من هذه التعليمات»: the
@@ -27297,9 +27378,15 @@
           const x = cleanHead(m[5]);
           const parent = segsOf(selfClause).slice(0, -1);
           if (x && x.length <= 2 && !ORD_RE.test(x) && parent.length) {
-            const want = parent.concat(x).join('/');
-            const sib = (articleIndex.get(selfArticle) || []).find(c => segsOf(c.clause).join('/') === want);
-            return sib ? { article: selfArticle, clause: sib, group: null } : null;
+            // a sibling first; failing that, one level up: the oil system's
+            // «الفقرة (2) من هذا البند» written in أولاً / 2 / هـ names أولاً / 2
+            const list = articleIndex.get(selfArticle) || [];
+            for (let up = parent.length; up >= 1; up--) {
+              const want = parent.slice(0, up).concat(x).join('/');
+              const sib = list.find(c => segsOf(c.clause).join('/') === want);
+              if (sib) return { article: selfArticle, clause: sib, group: null };
+            }
+            return null;
           }
         }
       }
@@ -27320,8 +27407,14 @@
       if (!articleIndex.has(article)) return null;
 
       let head, letter = null;
-      if (m[2]) { head = m[2]; letter = m[1]; }            // (ط) من البند (ثانيا) من المادة (16)
+      if (m[8] || m[10]) {                                 // المادة (13/خامس عشر)، المادة 12/أولاً/10
+        const parts = String(m[8] || m[10]).split('/');
+        head = parts[0];
+        letter = parts[1] || null;
+      }
+      else if (m[2]) { head = m[2]; letter = m[1]; }       // (ط) من البند (ثانيا) من المادة (16)
       else if (m[4]) { head = m[5]; letter = m[4]; }       // (ا) من البند (ثانيا) من هذه المادة
+      else if (m[11]) head = m[11];                        // في أولاً من هذه المادة
       else {                                               // (ثانياً/ ز) من المادة (16)
         const parts = String(m[1] || m[5] || '').split('/');
         head = parts[0];

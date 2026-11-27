@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 /*
- * يبني «تعليمات العقود.html» من مصادره في مجلد src.
+ * يبني الوثيقتين من مصادرهما، بالقالب نفسه src/template.html:
+ *   src/      ← «تعليمات العقود.html» و index.html (تعليمات تنفيذ العقود 2025)
+ *   src-oil/  ← oil.html (النظام الداخلي الموحد لتعاقدات وزارة النفط)
+ * لكل وثيقة بياناتها وdoc.json (نصوص الواجهة الخاصة بها) وبصمتها وسجلها.
+ * أما النسخة وتاريخ الإصدار و«ما الجديد» فللتطبيق كله: من src/meta.json.
  *
  *   node build.js            بناء عادي
  *   node build.js --check    لا يكتب شيئاً، يخبرك فقط هل المُخرَج مطابق
@@ -14,11 +18,26 @@ const path = require('path');
 
 const ROOT = __dirname;
 const SRC = path.join(ROOT, 'src');
-const OUT = path.join(ROOT, 'تعليمات العقود.html');
-const STAMP = path.join(SRC, '.built-hash');
 const README = path.join(ROOT, 'README.md');
-const FP_START = '<!-- سجل البصمة: يُولَّد من src/fingerprints.json بـ«node build.js»، فلا تحرّره هنا -->';
-const FP_END = '<!-- نهاية سجل البصمة -->';
+
+// الوثيقة الأولى هي التطبيق الأصلي: علاماتها في README وأسماء ملفاتها لم
+// تتغير، فيبقى مُخرَجها كما كان حرفاً بحرف
+const DOCS = [
+  {
+    dir: SRC,
+    outputs: ['تعليمات العقود.html', 'index.html'],
+    fpStart: '<!-- سجل البصمة: يُولَّد من src/fingerprints.json بـ«node build.js»، فلا تحرّره هنا -->',
+    fpEnd: '<!-- نهاية سجل البصمة -->',
+    lead: ''
+  },
+  {
+    dir: path.join(ROOT, 'src-oil'),
+    outputs: ['oil.html'],
+    fpStart: '<!-- سجل بصمة النظام الداخلي: يُولَّد من src-oil/fingerprints.json بـ«node build.js»، فلا تحرّره هنا -->',
+    fpEnd: '<!-- نهاية سجل بصمة النظام الداخلي -->',
+    lead: 'النظام الداخلي الموحد لتعاقدات وزارة النفط (oil.html): '
+  }
+];
 
 const args = process.argv.slice(2);
 const CHECK = args.includes('--check');
@@ -39,13 +58,13 @@ function fnv1a(str) {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-function assemble() {
-  const order = readJson(path.join(SRC, 'order.json'));
+function assemble(DIR) {
+  const order = readJson(path.join(DIR, 'order.json'));
   const clauses = [];
   const seen = new Set();
 
   for (const file of order) {
-    const p = path.join(SRC, 'units', file);
+    const p = path.join(DIR, 'units', file);
     if (!fs.existsSync(p)) throw new Error('وحدة مفقودة: ' + file);
     const unit = readJson(p);
     if (!Array.isArray(unit.clauses)) throw new Error('لا توجد مصفوفة clauses في ' + file);
@@ -61,21 +80,23 @@ function assemble() {
 
   // أي ملف وحدة لا يذكره order.json هو عمل ضائع لا يصل إلى الصفحة
   const listed = new Set(order);
-  const orphans = fs.readdirSync(path.join(SRC, 'units'))
+  const orphans = fs.readdirSync(path.join(DIR, 'units'))
     .filter(f => f.endsWith('.json') && !listed.has(f));
   if (orphans.length) throw new Error('وحدات غير مذكورة في order.json: ' + orphans.join('، '));
 
-  const chapters = readJson(path.join(SRC, 'chapters.json'));
-  const annexes = readJson(path.join(SRC, 'annexes.json'));
-  const meta = readJson(path.join(SRC, 'meta.json'));
+  const chapters = readJson(path.join(DIR, 'chapters.json'));
+  const annexes = readJson(path.join(DIR, 'annexes.json'));
+  // النسخة والتاريخ و«ما الجديد» للتطبيق كله، والتوقيع لكل وثيقة من بياناتها
+  const meta = Object.assign({}, readJson(path.join(SRC, 'meta.json')), { credit: readJson(path.join(DIR, 'meta.json')).credit });
+  if (!meta.credit) throw new Error(path.basename(DIR) + '/meta.json: التوقيع credit مفقود');
   // الصفحة تقارن الإصدارات رقماً رقماً (1.9 < 1.15)؛ صيغة أخرى تفسد المقارنة
   if (!/^\d+(\.\d+)*$/.test(String(meta.version))) throw new Error('صيغة الإصدار يجب أن تكون أرقاماً ونقاطاً فقط، مثل 1.16');
-  const concepts = readJson(path.join(SRC, 'concepts.json'));
+  const concepts = readJson(path.join(DIR, 'concepts.json'));
 
   // رقم أول مادة في كل فصل، بترتيب chapters.json. نطاق صفحات الفصل لا يكفي
   // لمعرفة مواده: صفحته الأولى تحمل غالباً آخر مواد الفصل السابق قبل عنوانه.
   // خارج البصمة كالمفاهيم: هو ترتيبٌ للتنقل لا نصٌّ رسمي.
-  const chapterStarts = readJson(path.join(SRC, 'chapter-articles.json'));
+  const chapterStarts = readJson(path.join(DIR, 'chapter-articles.json'));
   if (!Array.isArray(chapterStarts) || chapterStarts.length !== chapters.length ||
       chapterStarts.some((n, i) => !Number.isInteger(n) || (i && n <= chapterStarts[i - 1]))) {
     throw new Error('chapter-articles.json: يجب أن يكون ' + chapters.length + ' رقماً صحيحاً متزايداً، رقماً لكل فصل');
@@ -108,74 +129,115 @@ function assemble() {
 // سجل البصمة المنشور في README.md. كل بصمة تُبنى يجب أن تكون آخر سطر في
 // src/fingerprints.json بتاريخها ونسختها وسبب تغيّرها، وإلا توقف البناء:
 // فلا تتغير البصمة التي بيد الزملاء دون أن يُوثَّق سببها، ولا تُمحى سابقتها.
-function fingerprintLog(integrity, meta) {
-  const log = readJson(path.join(SRC, 'fingerprints.json'));
-  if (!Array.isArray(log) || !log.length) throw new Error('src/fingerprints.json يجب أن يكون مصفوفة غير فارغة');
+function fingerprintLog(doc, integrity, meta) {
+  const name = path.basename(doc.dir) + '/fingerprints.json';
+  const log = readJson(path.join(doc.dir, 'fingerprints.json'));
+  if (!Array.isArray(log) || !log.length) throw new Error(name + ' يجب أن يكون مصفوفة غير فارغة');
   if (log[log.length - 1].fingerprint !== integrity) {
-    throw new Error('البصمة ' + integrity + ' غير مسجلة في آخر src/fingerprints.json: أضف سطرها بتاريخها ونسختها وسبب تغيّرها، ثم ابنِ من جديد');
+    throw new Error('البصمة ' + integrity + ' غير مسجلة في آخر ' + name + ': أضف سطرها بتاريخها ونسختها وسبب تغيّرها، ثم ابنِ من جديد');
   }
   log.forEach((r, i) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || !/^\d+(\.\d+)*$/.test(String(r.version)) ||
         !/^[0-9a-f]{8}$/.test(r.fingerprint) || !String(r.reason || '').trim()) {
-      throw new Error('src/fingerprints.json: السطر ' + (i + 1) + ' يحتاج date مثل 2026-10-22، وversion، وfingerprint من ثمانية أحرف، وreason');
+      throw new Error(name + ': السطر ' + (i + 1) + ' يحتاج date مثل 2026-10-22، وversion، وfingerprint من ثمانية أحرف، وreason');
     }
-    if (i && r.date < log[i - 1].date) throw new Error('src/fingerprints.json: السطر ' + (i + 1) + ' أقدم من الذي قبله');
+    if (i && r.date < log[i - 1].date) throw new Error(name + ': السطر ' + (i + 1) + ' أقدم من الذي قبله');
   });
   const cell = s => String(s).replace(/\|/g, '\\|');
   return [
-    FP_START,
-    'الإصدار الحالي **' + meta.version + '** (' + meta.releaseDate + ')، والبصمة الرقمية المعتمدة **' + integrity + '**.',
+    doc.fpStart,
+    doc.lead + 'الإصدار الحالي **' + meta.version + '** (' + meta.releaseDate + ')، والبصمة الرقمية المعتمدة **' + integrity + '**.',
     '',
     '| التاريخ | النسخة | البصمة | سبب التغيير |',
     '|---|---|---|---|',
     ...log.map(r => '| ' + r.date + ' | ' + r.version + ' | `' + r.fingerprint + '` | ' + cell(r.reason) + ' |'),
-    FP_END
+    doc.fpEnd
   ].join('\n');
 }
 
-function withLog(readme, block) {
-  const a = readme.indexOf(FP_START);
-  const b = readme.indexOf(FP_END);
-  if (a < 0 || b < a) throw new Error('README.md: علامتا سجل البصمة مفقودتان');
-  return readme.slice(0, a) + block + readme.slice(b + FP_END.length);
+function withLog(readme, doc, block) {
+  const a = readme.indexOf(doc.fpStart);
+  const b = readme.indexOf(doc.fpEnd);
+  if (a < 0 || b < a) throw new Error('README.md: علامتا سجل البصمة مفقودتان (' + path.basename(doc.dir) + ')');
+  return readme.slice(0, a) + block + readme.slice(b + doc.fpEnd.length);
 }
 
-function render(data) {
+// نصوص الواجهة الخاصة بكل وثيقة تُملأ في القالب عند البناء:
+//   @@H:key@@  داخل HTML (يُهرَّب له & < > ")
+//   @@S:key@@  داخل سلسلة JavaScript بين علامتي ' (يُهرَّب له \ و')
+// فلا يحتاج الكود إلى معرفة أي الوثيقتين يعرض، ورمزٌ مجهول يوقف البناء.
+function fillDoc(template, doc) {
+  const escH = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const escS = v => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+  return template.replace(/@@([HS]):([A-Za-z]+)@@/g, (m, kind, key) => {
+    if (!(key in doc)) throw new Error('القالب يطلب «' + key + '» وليس في doc.json');
+    return kind === 'H' ? escH(doc[key]) : escS(doc[key]);
+  });
+}
+
+// شريط التبويبين: رابطٌ لكل وثيقة، والمفتوحة معلَّمة بـaria-current
+function tabsFor(doc, docs) {
+  const escH = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return docs.map(d => '<a class="doc-tab" href="' + escH(d.webFile) + '"' +
+    (d.id === doc.id ? ' aria-current="page"' : '') + '>' + escH(d.tabLabel) + '</a>').join('');
+}
+
+function render(data, doc, docs) {
   const template = lf(fs.readFileSync(path.join(SRC, 'template.html'), 'utf8'));
   if (!template.includes('@@APPDATA@@')) throw new Error('القالب لا يحوي العلامة @@APPDATA@@');
-  return template.replace('@@APPDATA@@', () => JSON.stringify(data, null, 2));
+  if (!template.includes('@@TABS@@')) throw new Error('القالب لا يحوي العلامة @@TABS@@');
+  // الرموز قبل البيانات: نصٌّ في البيانات يشبه رمزاً لا يُمسّ
+  return fillDoc(template, doc)
+    .replace('@@TABS@@', () => tabsFor(doc, docs))
+    .replace('@@APPDATA@@', () => JSON.stringify(data, null, 2));
 }
 
 function main() {
-  const { data, integrity } = assemble();
-  const out = render(data);
-  const existing = fs.existsSync(OUT) ? lf(fs.readFileSync(OUT, 'utf8')) : null;
-  const same = existing === out;
   const readmeOld = lf(fs.readFileSync(README, 'utf8'));
-  const readme = withLog(readmeOld, fingerprintLog(integrity, data));
+  let readme = readmeOld;
+  const built = [];
+  const docs = DOCS.map(d => readJson(path.join(d.dir, 'doc.json')));
+  for (const [i, d] of DOCS.entries()) {
+    const doc = docs[i];
+    const { data, integrity } = assemble(d.dir);
+    const out = render(data, doc, docs);
+    readme = withLog(readme, d, fingerprintLog(d, integrity, data));
+    const files = d.outputs.map(f => {
+      const p = path.join(ROOT, f);
+      const existing = fs.existsSync(p) ? lf(fs.readFileSync(p, 'utf8')) : null;
+      return { f, p, existing, same: existing === out };
+    });
+    built.push({ d, data, integrity, out, files, stamp: path.join(d.dir, '.built-hash') });
+  }
 
   if (CHECK) {
-    const ok = same && readme === readmeOld;
+    const ok = built.every(b => b.files.every(x => x.same)) && readme === readmeOld;
     console.log(ok ? '✔ المُخرَج مطابق للمصادر' : '✘ المُخرَج يختلف عن المصادر — شغّل «node build.js»');
     process.exit(ok ? 0 : 1);
   }
 
   // حارس التحرير اليدوي: إن كان الملف الموجود لا يطابق ما بنيناه آخر مرة،
   // فقد حرّره أحد مباشرةً، والبناء سيمحو تعديله. أوقفه واطلب قراراً صريحاً.
-  if (existing !== null && !same && fs.existsSync(STAMP) && !FORCE) {
-    const stamped = fs.readFileSync(STAMP, 'utf8').trim();
-    if (fnv1a(existing) !== stamped) {
-      console.error('توقف: «تعليمات العقود.html» عُدِّل يدوياً بعد آخر بناء.');
-      console.error('البناء سيمحو ذلك التعديل. انقل تغييرك إلى src أولاً،');
-      console.error('أو شغّل «node build.js --force» إن كنت تقصد إهماله.');
-      process.exit(2);
+  // يُفحص الملف الأول من كل وثيقة، وهو ما يحمل ختم آخر بناء.
+  for (const b of built) {
+    const first = b.files[0];
+    if (first.existing !== null && !first.same && fs.existsSync(b.stamp) && !FORCE) {
+      const stamped = fs.readFileSync(b.stamp, 'utf8').trim();
+      if (fnv1a(first.existing) !== stamped) {
+        console.error('توقف: «' + first.f + '» عُدِّل يدوياً بعد آخر بناء.');
+        console.error('البناء سيمحو ذلك التعديل. انقل تغييرك إلى ' + path.basename(b.d.dir) + ' أولاً،');
+        console.error('أو شغّل «node build.js --force» إن كنت تقصد إهماله.');
+        process.exit(2);
+      }
     }
   }
 
-  fs.writeFileSync(OUT, out, 'utf8');
-  // نسخة باسم index.html لأجل النشر على الويب: الرابط العربي يُرمَّز إلى
-  // طلاسم في شريط العنوان، و«الصفحة الافتراضية» تحتاج هذا الاسم بعينه
-  fs.writeFileSync(path.join(ROOT, 'index.html'), out, 'utf8');
+  // index.html نسخة من «تعليمات العقود.html» لأجل النشر على الويب: الرابط
+  // العربي يُرمَّز إلى طلاسم في شريط العنوان، و«الصفحة الافتراضية» تحتاج هذا الاسم
+  for (const b of built) {
+    for (const x of b.files) fs.writeFileSync(x.p, b.out, 'utf8');
+    fs.writeFileSync(b.stamp, fnv1a(b.out) + '\n', 'utf8');
+  }
   // عامل الخدمة يحمل رقم الإصدار ليُبطل مخزن الإصدار السابق
   const meta = readJson(path.join(SRC, 'meta.json'));
   fs.writeFileSync(
@@ -183,12 +245,14 @@ function main() {
     lf(fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8')).replace('@@VERSION@@', meta.version),
     'utf8'
   );
-  fs.writeFileSync(STAMP, fnv1a(out) + '\n', 'utf8');
   if (readme !== readmeOld) fs.writeFileSync(README, readme, 'utf8');
 
-  console.log('بنود   : ' + data.clauses.length + ' (منها ' + data.clauses.filter(c => c.verbatim === true).length + ' حرفياً)');
-  console.log('البصمة : ' + integrity);
-  console.log('المُخرَج: ' + (same ? 'لم يتغير' : 'تغيّر'));
+  for (const b of built) {
+    console.log('— ' + b.files.map(x => x.f).join(' و '));
+    console.log('  بنود   : ' + b.data.clauses.length + ' (منها ' + b.data.clauses.filter(c => c.verbatim === true).length + ' حرفياً)');
+    console.log('  البصمة : ' + b.integrity);
+    console.log('  المُخرَج: ' + (b.files.every(x => x.same) ? 'لم يتغير' : 'تغيّر'));
+  }
 }
 
 try {

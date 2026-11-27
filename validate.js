@@ -10,8 +10,25 @@
 const fs = require('fs');
 const path = require('path');
 
-const SRC = path.join(__dirname, 'src');
 const readJson = p => JSON.parse(fs.readFileSync(p, 'utf8'));
+
+// وثيقتان، لكلٍّ مجلدها: يُشغَّل الفحص لكل منهما على حدة، ويفشل إن فشلت إحداهما
+const DIRS = ['src', 'src-oil'];
+const dirArg = process.argv.find(a => a.startsWith('--dir='));
+if (!dirArg) {
+  const { spawnSync } = require('child_process');
+  let failed = false;
+  for (const d of DIRS) {
+    console.log('══ ' + d + ' ══');
+    const r = spawnSync(process.execPath, [__filename, '--dir=' + d], { stdio: 'inherit' });
+    if (r.status !== 0) failed = true;
+    console.log('');
+  }
+  process.exit(failed ? 1 : 0);
+}
+const SRC = path.join(__dirname, dirArg.slice('--dir='.length));
+// إزاحة الصفحات ومدى المتن ومجلد الصور تختلف بين الوثيقتين
+const DOC = readJson(path.join(SRC, 'doc.json'));
 
 const errors = [];
 const warnings = [];
@@ -46,13 +63,14 @@ for (const c of clauses) {
 }
 
 // ── 3. إزاحة الصفحات ─────────────────────────────────────────────────────
-// المطبوع يبدأ عند صورة رقم 7، فالإزاحة ست صفحات في كل الملف
+// التعليمات: المطبوع يبدأ عند صورة رقم 7، فالإزاحة ست صفحات في كل الملف؛
+// والنظام الداخلي ثلاث (doc.json › pageOffset)
 for (const c of clauses) {
   const printed = String(c.printedPage).split('-')[0].trim();
-  if (printed !== String(c.pdfPage - 6)) {
+  if (printed !== String(c.pdfPage - DOC.pageOffset)) {
     fail('إزاحة خاطئة: ' + where(c) + ' — مطبوعة ' + c.printedPage + ' بينما الصورة ' + c.pdfPage);
   }
-  if (c.pageImage !== '/pages/page-' + c.pdfPage + '.jpg') {
+  if (c.pageImage !== '/' + DOC.pagesDir + '/page-' + c.pdfPage + '.jpg') {
     fail('مسار الصورة لا يطابق pdfPage: ' + where(c) + ' — ' + c.pageImage);
   }
 }
@@ -60,7 +78,11 @@ for (const c of clauses) {
 // ── 4. تغطية الصفحات ─────────────────────────────────────────────────────
 const pages = new Set(clauses.map(c => c.pdfPage));
 const gaps = [];
-for (let p = 7; p <= 174; p++) if (!pages.has(p)) gaps.push(p);
+for (let p = DOC.firstPage; p <= DOC.lastPage; p++) if (!pages.has(p)) gaps.push(p);
+// وصورة كل صفحة موجودة فعلاً بجانب الصفحة المنشورة
+for (const p of pages) {
+  if (!fs.existsSync(path.join(__dirname, DOC.pagesDir, 'page-' + p + '.jpg'))) fail('صورة الصفحة مفقودة: ' + DOC.pagesDir + '/page-' + p + '.jpg');
+}
 if (gaps.length) fail('صفحات بلا بنود: ' + gaps.join('، '));
 
 // ── 5. نظافة النص الرسمي ─────────────────────────────────────────────────
@@ -172,7 +194,7 @@ for (const k of concepts) {
 // تعريفان بالاسم نفسه لا يُعدّان خطأً في JavaScript: الأخير يفوز بصمت
 // ويُبطل الأول. وقع ذلك فعلاً حين حمل فاصلُ النتائج ومطابقةُ المفاهيم اسم
 // «hasPhrase» كلاهما، فتعطّل الفصل كله ولم يشتكِ شيء.
-const tpl = fs.readFileSync(path.join(SRC, 'template.html'), 'utf8');
+const tpl = fs.readFileSync(path.join(__dirname, 'src', 'template.html'), 'utf8');
 const script = tpl.slice(tpl.indexOf('<script>', tpl.indexOf('</style>')));
 const decls = {};
 for (const m of script.matchAll(/^\s*function\s+([A-Za-z_$][\w$]*)\s*\(/gm)) {

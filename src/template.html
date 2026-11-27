@@ -17,7 +17,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="author" content="المهندس أسامة خليل هاشم">
   <meta name="copyright" content="© 2025 المهندس أسامة خليل هاشم - جميع الحقوق محفوظة">
-  <title>دليل تعليمات العقود 2025 - نسخة تفاعلية حديثة - إعداد المهندس أسامة خليل هاشم</title>
+  <title>@@H:pageTitle@@</title>
 
   <!-- Google Font: Tajawal & Cairo with graceful fallback -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -146,6 +146,53 @@
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       transition: background-color 0.3s ease, border-color 0.3s ease;
+    }
+
+    /* Two documents, one app: the tabs sit under the bar and scroll away
+       with the page, so they take no height from a phone while reading */
+    .doc-tabs {
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .doc-tabs-inner {
+      width: min(1200px, calc(100% - 32px));
+      margin: auto;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    .doc-tab {
+      padding: 10px 14px 8px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      text-decoration: none;
+      white-space: nowrap;
+      border-bottom: 3px solid transparent;
+    }
+
+    .doc-tab:hover {
+      color: var(--primary-light);
+    }
+
+    .doc-tab[aria-current="page"] {
+      color: var(--mint-text);
+      border-bottom-color: var(--accent-gold);
+    }
+
+    /* on a phone the two names do not fit side by side: equal halves, and a
+       long name wraps rather than being cut off */
+    @media (max-width: 560px) {
+      .doc-tab {
+        flex: 1;
+        text-align: center;
+        white-space: normal;
+        padding: 9px 6px 7px;
+        font-size: 0.82rem;
+        line-height: 1.35;
+      }
     }
 
     .topbar-content {
@@ -2003,8 +2050,8 @@
       <div class="brand">
         <img class="brand-mark" src="app-icon.jpg" alt="">
         <div class="brand-text">
-          <strong>تعليمات تنفيذ العقود الحكومية لعام 2025</strong>
-          <span>مرجع تفاعلي لتعليمات رقم (1) لسنة 2025</span>
+          <strong>@@H:brandTitle@@</strong>
+          <span>@@H:brandSub@@</span>
         </div>
       </div>
       <div class="topbar-end">
@@ -2013,15 +2060,19 @@
     </div>
   </header>
 
+  <nav class="doc-tabs" aria-label="الوثائق">
+    <div class="doc-tabs-inner">@@TABS@@</div>
+  </nav>
+
   <!-- Hero Section -->
   <section class="hero">
     <div class="hero-container">
       <div class="hero-text">
-        <h1>اسأل عن أي مادة أو ضابطة، واذهب مباشرةً إلى سندها الرسمي الموثق.</h1>
+        <h1>@@H:heroTitle@@</h1>
         <p style="color: #c9ded9; font-size: 0.84rem; line-height: 1.6;">محرك بحث قانوني ذكي ومفهرس بدقة لخدمة اللجان القانونية ولجان فتح وتحليل العطاءات والدوائر الحكومية.</p>
         <div class="proof-badges">
           <span>📜 النص الرسمي المعتمد</span>
-          <span>⚖️ المواد والبنود والضوابط</span>
+          <span>@@H:proofUnits@@</span>
           <span>🔍 صورة الصفحة الأصلية</span>
         </div>
       </div>
@@ -2034,7 +2085,7 @@
           <button class="btn-clear" id="clearSearch" type="button" title="مسح">✕</button>
           <button class="btn-submit" type="submit">بحث فوري</button>
         </div>
-        <p class="search-tip" id="searchTip">💡 ابحث بأي كلمة أو عبارة من التعليمات، أو اكتب «المادة» أو «ضوابط» ورقمها للانتقال إليها مباشرة.</p>
+        <p class="search-tip" id="searchTip">@@H:searchTip@@</p>
       </form>
 
       <!-- shown only where the app can actually be installed (web copy, not
@@ -2060,7 +2111,7 @@
       <div class="section-head">
         <div>
           <span class="kicker">الفهرس التفاعلي الشامل</span>
-          <h2>تصفح التعليمات (20 فصلاً) والضوابط الملحقة (20 ضابطة)</h2>
+          <h2>@@H:browseHeading@@</h2>
         </div>
       </div>
 
@@ -2167,7 +2218,7 @@
   <footer>
     <div class="footer-content">
       <div>
-        <strong>دليل تعليمات تنفيذ العقود العامة لسنة 2025 (رقم 1)</strong>
+        <strong>@@H:footerTitle@@</strong>
         <p>© 2025 المهندس أسامة خليل هاشم — جميع الحقوق محفوظة وموثقة رقمياً</p>
         <p class="disclaimer">إعداد فردي بجهد خاص، ولا يصدر عن جهة حكومية ولا يمثّلها.
         والحُجّة عند الاستشهاد هي المستند المطبوع الصادر عن الجهة المختصة، وصورته
@@ -2177,13 +2228,13 @@
         <span class="release-stamp" id="releaseStamp"></span>
         <span class="fingerprint" id="fingerprint"></span>
         <span class="offline-box" id="offlineBox" hidden>
-          <button class="btn-copy btn-quiet" id="offlineBtn" type="button">⬇ احفظ صور الصفحات للعمل بلا إنترنت (31 م.ب)</button>
+          <button class="btn-copy btn-quiet" id="offlineBtn" type="button">⬇ احفظ صور الصفحات للعمل بلا إنترنت (@@H:offlineSize@@)</button>
           <span class="offline-status" id="offlineStatus" aria-live="polite"></span>
           <span class="offline-state" id="offlineState" aria-live="polite"></span>
         </span>
         <a class="btn-copy btn-quiet" id="downloadCopyLink"
-           href="https://raw.githubusercontent.com/Usama-Kh75/contract-instructions-2025-offline/main/index.html"
-           download="تعليمات العقود.html" hidden>⬇ نزّل نسخة الملف إلى حاسوبك</a>
+           href="https://raw.githubusercontent.com/Usama-Kh75/contract-instructions-2025-offline/main/@@H:webFile@@"
+           download="@@H:downloadName@@" hidden>⬇ نزّل نسخة الملف إلى حاسوبك</a>
       </div>
     </div>
   </footer>
@@ -2214,6 +2265,11 @@
         const t = m.target;
         if (t.dataset.hosted && !t.src.startsWith(HOSTED)) delete t.dataset.hosted;
       })).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['src'] });
+      // the other document's tab: a downloaded file travels alone, so the
+      // sibling page is reached on the published site
+      document.querySelectorAll('a.doc-tab:not([aria-current])').forEach(a => {
+        a.href = HOSTED + a.getAttribute('href');
+      });
       // images in the markup may have failed before this script ran
       document.querySelectorAll('img').forEach(img => {
         if (img.complete && img.naturalWidth === 0) retry(img);
@@ -2232,11 +2288,11 @@
     try {
       data = JSON.parse(document.getElementById('appData').textContent);
     } catch (err) {
-      fatalDataError('تعذّرت قراءة بيانات التعليمات؛ الملف تالف أو عُدِّل بصورة أفسدت بنيته');
+      fatalDataError('تعذّرت قراءة بيانات @@S:dataName@@؛ الملف تالف أو عُدِّل بصورة أفسدت بنيته');
       throw err;
     }
     if (!data || !Array.isArray(data.clauses) || !Array.isArray(data.chapters) || !data.chapters.length) {
-      fatalDataError('بيانات التعليمات ناقصة أو غير مكتملة');
+      fatalDataError('بيانات @@S:dataName@@ ناقصة أو غير مكتملة');
       throw new Error('appData missing required arrays');
     }
 
@@ -2386,7 +2442,7 @@
     // and sends it on if they choose to.
     let lastQuery = '';
     const missStore = {
-      key: 'contracts_app_misses',
+      key: '@@S:missesKey@@',
       read() { try { return JSON.parse(localStorage.getItem(this.key) || '[]'); } catch (e) { return []; } },
       write(v) { try { localStorage.setItem(this.key, JSON.stringify(v.slice(-200))); } catch (e) { } },
       add(text) {
@@ -2408,7 +2464,7 @@
           const day = isNaN(dt) ? '' : dt.toISOString().slice(0, 10);
           return `${x.n}×  «${x.q}»${day ? '   — آخر مرة ' + day : ''}`;
         });
-        return 'استعلامات لم تُرجع أي نتيجة — دليل تعليمات العقود 2025 (إصدار ' + ver + ')\n'
+        return 'استعلامات لم تُرجع أي نتيجة — @@S:missesTitle@@ (إصدار ' + ver + ')\n'
              + 'عددها: ' + list.length + '\n\n' + lines.join('\n');
       }
     };
@@ -2624,8 +2680,8 @@
     function copyClauseText(c) {
       const isVerbatim = c.verbatim === true;
       const head = isVerbatim
-        ? 'سند قانوني: تعليمات تنفيذ العقود الحكومية رقم (1) لسنة 2025'
-        : 'نص مُلخَّص (غير حرفي) من تعليمات تنفيذ العقود الحكومية رقم (1) لسنة 2025';
+        ? 'سند قانوني: @@S:citeName@@'
+        : 'نص مُلخَّص (غير حرفي) من @@S:citeName@@';
       const tail = isVerbatim
         ? ''
         : '\n\n[تنبيه: الصياغة أعلاه مختصرة للتيسير ولا تصلح للاستشهاد الرسمي. النص المعتمد في الصفحة المطبوعة المذكورة.]';
@@ -2671,7 +2727,8 @@
     // The id is the clause's own, in Latin letters, so the link survives
     // WhatsApp intact instead of turning into %D8%A7…
     const SITE = 'https://usama-kh75.github.io/contract-instructions-2025-offline/';
-    const clauseLink = c => SITE + '#c/' + encodeURIComponent(c.id);
+    // each document at its own page: the oil system's clauses live in oil.html
+    const clauseLink = c => SITE + '@@S:linkPath@@#c/' + encodeURIComponent(c.id);
 
     function shareClause(c) {
       const url = clauseLink(c);
@@ -2904,7 +2961,7 @@
       const t = lightboxPageNo + d;
       if (t < DOC_FIRST || t > DOC_LAST) return;
       lightboxPageNo = t;
-      const src = './pages/page-' + t + '.jpg';
+      const src = './@@S:pagesDir@@/page-' + t + '.jpg';
       lightboxSrc = src;
       // each page remembers its own turn; zoom is the reader's, so it stays
       lightboxRotation = rotStore.get(src);
@@ -3193,7 +3250,7 @@
       // never offered; the installed app is where the reader expects to be
       // ready offline, so ask there, at the top, until they are all saved.
       // After load: offlineStatus depends on declarations further down.
-      const PAGES_KEY = 'pagesHintDismissed';
+      const PAGES_KEY = '@@S:pagesHintKey@@';
       let pagesDismissed = false;
       try { pagesDismissed = localStorage.getItem(PAGES_KEY) === '1'; } catch (e) { }
       if (web && installed && !pagesDismissed && 'caches' in window) {
@@ -3291,12 +3348,12 @@
       // cache pages outside that set, and a raw count would then reach the
       // total while a needed page is still missing
       const need = [...new Set(data.clauses.map(c => c.pdfPage))]
-        .map(p => new URL('./pages/page-' + p + '.jpg', location.href).href);
+        .map(p => new URL('./@@S:pagesDir@@/page-' + p + '.jpg', location.href).href);
       try {
         for (const name of await caches.keys()) {
           if (/^(cic2025-)?shell-/.test(name) && !shell) {
-            shell = !!(await caches.match('./index.html', { cacheName: name })) ||
-                    !!(await caches.match('./', { cacheName: name }));
+            shell = !!(await caches.match('./@@S:webFile@@', { cacheName: name })) ||
+                    ('@@S:webFile@@' === 'index.html' && !!(await caches.match('./', { cacheName: name })));
           }
         }
         // only the cache the worker serves pages from: a page anywhere else
@@ -3374,7 +3431,7 @@
       const total = pages.length;
       let done = 0, failed = 0;
       for (const p of pages) {
-        const url = './pages/page-' + p + '.jpg';
+        const url = './@@S:pagesDir@@/page-' + p + '.jpg';
         try {
           // a stored response is only a saved page if it was a good one;
           // nothing writes a failure today, but counting one as saved would
@@ -3437,7 +3494,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'تعليمات العقود.html';
+            a.download = '@@S:downloadName@@';
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -3596,9 +3653,16 @@
     // 6 the number of a bare «المادة (N)». The middle and leading brackets
     // name the clause, so «الفقرة (ط) من البند (ثانيا) من المادة (16)»
     // reaches ثانياً / ط instead of stopping at the whole article.
-    const REF_RE = /(?:(?:البند|الفقرة|الفقرات|الفقرتين)\s*)?\(([^()]{1,40})\)\s*من\s*(?:(?:البند|الفقرة)\s*\(([^()]{1,40})\)\s*من\s*)?(?:المادة|الماده|ضوابط رقم)\s*\(([0-9٠-٩]+)\)|(?:\(([^()]{1,10})\)\s*من\s*(?:البند|الفقرة)\s*)?\(([^()]{1,40})\)\s*من\s*(?:هذه|هذا)\s*(?:المادة|الماده|البند|الفقرة|الضوابط|التعليمات)|(?:المادة|الماده|ضوابط رقم)\s*\(([0-9٠-٩]+)\)/g;
+    // 7 and 8: the oil system's «المادة (13/خامس عشر)», the number and the
+    // clause path in one bracket; 9 and 10 the same with no bracket at all,
+    // «المادة 4/ثانياً» and «بالمادة 12/أولاً/10». The bracketless path stops
+    // at a space, so the sentence after it is not swallowed.
+    // 11: a bare ordinal after «في», «ما ورد في أولاً من هذه المادة»; the
+    // resolver drops it unless the word is an ordinal of this article.
+    const REF_RE = /(?:(?:البند|الفقرة|الفقرات|الفقرتين)\s*)?\(([^()]{1,40})\)\s*من\s*(?:(?:البند|الفقرة)\s*\(([^()]{1,40})\)\s*من\s*)?(?:المادة|الماده|ضوابط رقم)\s*\(([0-9٠-٩]+)\)|(?:\(([^()]{1,10})\)\s*من\s*(?:البند|الفقرة)\s*)?\(([^()]{1,40})\)\s*من\s*(?:هذه|هذا)\s*(?:المادة|الماده|البند|الفقرة|الضوابط|التعليمات)|(?:المادة|الماده|ضوابط رقم)\s*\(([0-9٠-٩]+)\)|(?:المادة|الماده)\s*\(([0-9٠-٩]+)\s*\/\s*([^()]{1,40})\)|(?:المادة|الماده)\s*([0-9٠-٩]+)\s*\/\s*([^()\s\/]+(?:\s*\/\s*[^()\s\/]+)*)|(?<=في\s)([^\s()]{3,12})\s*من\s*هذه\s*(?:المادة|الماده)/g;
 
-    const ORD_RE = /^(?:اولا|ثانيا|ثالثا|رابعا|خامسا|سادسا|سابعا|ثامنا|تاسعا|عاشرا|حادي عشر|ثاني عشر|ثالث عشر|رابع عشر|خامس عشر)$/;
+    const ORDS = ['اولا', 'ثانيا', 'ثالثا', 'رابعا', 'خامسا', 'سادسا', 'سابعا', 'ثامنا', 'تاسعا', 'عاشرا', 'حادي عشر', 'ثاني عشر', 'ثالث عشر', 'رابع عشر', 'خامس عشر'];
+    const ORD_RE = new RegExp('^(?:' + ORDS.join('|') + ')$');
 
     // the print writes «سادسا"» with a quote standing in for the ending, and
     // «( ثانيا")» with stray spaces - strip anything that is not a letter,
@@ -3621,7 +3685,24 @@
       if (!head) return null;
       // a bare letter like (أ) names a sub-clause, not a top-level one
       if (!ORD_RE.test(head) && head.length > 2) return null;
-      const inHead = list.filter(c => segsOf(c.clause)[0] === head);
+      let inHead = list.filter(c => segsOf(c.clause)[0] === head);
+      // d: how deep the named clause sits. The oil system nests its ordinals
+      // under a letter, المادة (4) ج / ثانيا, and cites them as «المادة
+      // 4/ثانياً»; it also numbers some articles 1-3 and cites the third as
+      // «المادة (14/ثالثاً)». Both pointed at the top of the article.
+      let d = 0;
+      if (!inHead.length && ORD_RE.test(head)) {
+        const n = String(ORDS.indexOf(head) + 1);
+        inHead = list.filter(c => segsOf(c.clause)[0] === n);
+        if (!inHead.length) {
+          const groups = new Set(list.filter(c => { const s = segsOf(c.clause); return s[1] === head && s[0].length <= 2; }).map(c => segsOf(c.clause)[0]));
+          if (groups.size === 1) {
+            const g = [...groups][0];
+            inHead = list.filter(c => { const s = segsOf(c.clause); return s[0] === g && s[1] === head; });
+            d = 1;
+          }
+        }
+      }
       if (!inHead.length) return null;
       const prefix = (c, n) => String(c.clause).split(' / ').slice(0, n).join(' / ').trim();
 
@@ -3632,14 +3713,14 @@
         if (l && l.length <= 2 && !ORD_RE.test(l)) letter = l;
       }
       if (letter) {
-        const exactSub = inHead.find(c => { const s = segsOf(c.clause); return s.length === 2 && s[1] === letter; });
+        const exactSub = inHead.find(c => { const s = segsOf(c.clause); return s.length === 2 + d && s[1 + d] === letter; });
         if (exactSub) return { clause: exactSub, group: null };
-        const deeper = inHead.find(c => segsOf(c.clause)[1] === letter);
-        if (deeper) return { clause: deeper, group: prefix(deeper, 2) };
+        const deeper = inHead.find(c => segsOf(c.clause)[1 + d] === letter);
+        if (deeper) return { clause: deeper, group: prefix(deeper, 2 + d) };
       }
-      const exact = inHead.find(c => segsOf(c.clause).length === 1);
+      const exact = inHead.find(c => segsOf(c.clause).length === 1 + d);
       if (exact) return { clause: exact, group: null };
-      return { clause: inHead[0], group: prefix(inHead[0], 1) };
+      return { clause: inHead[0], group: prefix(inHead[0], 1 + d) };
     }
 
     // One resolution for every reference: the links inside the text and the
@@ -3648,7 +3729,7 @@
     function resolveRef(m, src, selfArticle, selfClause) {
       const annexWord = m[0].indexOf('ضوابط') >= 0;
       // «المادة (٣١)» is written in Arabic-Indic digits once in the print
-      const num = (m[3] || m[6] || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x0660) || undefined;
+      const num = (m[3] || m[6] || m[7] || m[9] || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x0660) || undefined;
 
       if (m[5] !== undefined && !m[4]) {
         // «(35/ ثالثاً/أ) من هذه التعليمات», «(٣١) من هذه التعليمات»: the
@@ -3669,9 +3750,15 @@
           const x = cleanHead(m[5]);
           const parent = segsOf(selfClause).slice(0, -1);
           if (x && x.length <= 2 && !ORD_RE.test(x) && parent.length) {
-            const want = parent.concat(x).join('/');
-            const sib = (articleIndex.get(selfArticle) || []).find(c => segsOf(c.clause).join('/') === want);
-            return sib ? { article: selfArticle, clause: sib, group: null } : null;
+            // a sibling first; failing that, one level up: the oil system's
+            // «الفقرة (2) من هذا البند» written in أولاً / 2 / هـ names أولاً / 2
+            const list = articleIndex.get(selfArticle) || [];
+            for (let up = parent.length; up >= 1; up--) {
+              const want = parent.slice(0, up).concat(x).join('/');
+              const sib = list.find(c => segsOf(c.clause).join('/') === want);
+              if (sib) return { article: selfArticle, clause: sib, group: null };
+            }
+            return null;
           }
         }
       }
@@ -3692,8 +3779,14 @@
       if (!articleIndex.has(article)) return null;
 
       let head, letter = null;
-      if (m[2]) { head = m[2]; letter = m[1]; }            // (ط) من البند (ثانيا) من المادة (16)
+      if (m[8] || m[10]) {                                 // المادة (13/خامس عشر)، المادة 12/أولاً/10
+        const parts = String(m[8] || m[10]).split('/');
+        head = parts[0];
+        letter = parts[1] || null;
+      }
+      else if (m[2]) { head = m[2]; letter = m[1]; }       // (ط) من البند (ثانيا) من المادة (16)
       else if (m[4]) { head = m[5]; letter = m[4]; }       // (ا) من البند (ثانيا) من هذه المادة
+      else if (m[11]) head = m[11];                        // في أولاً من هذه المادة
       else {                                               // (ثانياً/ ز) من المادة (16)
         const parts = String(m[1] || m[5] || '').split('/');
         head = parts[0];
@@ -4236,7 +4329,7 @@
       // Quote with Copy Button
       const quote = node('div', verbatim ? 'quote' : 'quote summary');
       const quoteHead = node('div', 'quote-header');
-      quoteHead.append(node('strong', '', verbatim ? '📜 النص الحرفي للتعليمات' : '📄 نص مُلخَّص — غير حرفي'));
+      quoteHead.append(node('strong', '', verbatim ? '@@S:verbatimHead@@' : '📄 نص مُلخَّص — غير حرفي'));
 
       const copyBtn = node('button', 'btn-copy', verbatim ? '📋 نسخ السند' : '📋 نسخ النص');
       copyBtn.type = 'button';
@@ -4307,7 +4400,7 @@
           node('p', '', 'الملف المطلوب: ' + c.pageImage.replace(/^\//, '')),
           node('p', '', isWebCopy
             ? 'تعذّر تحميل الصورة. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.'
-            : 'صور الصفحات لا تأتي داخل الملف: تُعرض عند الاتصال بالإنترنت، أو بلا إنترنت إذا وُضع مجلد «pages» بجانب الملف.')
+            : 'صور الصفحات لا تأتي داخل الملف: تُعرض عند الاتصال بالإنترنت، أو بلا إنترنت إذا وُضع مجلد «@@S:pagesDir@@» بجانب الملف.')
         );
         imgWrapper.append(warn);
       });
@@ -4315,8 +4408,8 @@
 
       doc.append(toolbar, imgWrapper);
 
-      const pdf = node('a', 'full-pdf', '📑 فتح ملف التعليمات الكامل (PDF)');
-      pdf.href = 'تعليمات تنفيذ العقود 2025.pdf';
+      const pdf = node('a', 'full-pdf', '@@S:pdfLabel@@');
+      pdf.href = '@@S:pdfFile@@';
       pdf.target = '_blank';
 
       panel.append(head, ref, quote, explain);
@@ -4369,7 +4462,7 @@
       document.getElementById('prevPage').disabled = si <= 0 && chapterPage <= c.pdfPage;
       document.getElementById('nextPage').disabled = si === SECTIONS.length - 1 && chapterPage >= end;
 
-      const src = './pages/page-' + chapterPage + '.jpg';
+      const src = './@@S:pagesDir@@/page-' + chapterPage + '.jpg';
       const imgEl = document.getElementById('chapterImage');
       imgEl.src = src;
       imgEl.alt = label + ' - صفحة ' + pos;
@@ -4697,8 +4790,8 @@
         navList.append(b);
       });
     }
-    addGroup(data.chapters, 'chapter', 'فصول التعليمات (20)');
-    addGroup(data.annexes, 'annex', 'الضوابط الملحقة (20)');
+    addGroup(data.chapters, 'chapter', '@@S:chaptersGroup@@');
+    addGroup(data.annexes, 'annex', '@@S:annexesGroup@@');
     renderChapter();
 
     // Opened from a clause link (#c/<id>): straight to that clause, open

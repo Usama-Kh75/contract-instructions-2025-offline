@@ -3,3 +3,4 @@
 *.bak
 src/.built-hash
 node_modules/
+src-oil/.built-hash

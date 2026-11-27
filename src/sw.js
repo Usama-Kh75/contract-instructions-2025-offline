@@ -15,6 +15,7 @@ const FONTS = APP + '-fonts-v1';            // خطوط Google، لا تتغير
 const SHELL_FILES = [
   './',
   './index.html',
+  './oil.html',
   './manifest.json',
   './app-icon.jpg',
   './icon-192.png',
@@ -30,6 +31,8 @@ const SHELL_FILES = [
 // هيكل الإصدار السابق الكامل (انظر activate) فلا يفتح الدليل بلا إنترنت.
 // ويجب أن تكون الصفحة من الإصدار نفسه: أثناء النشر قد يصل sw.js الجديد
 // والصفحة القديمة، فيُعلن الإصدار الجديد ولا يأتي به التحديث أبداً.
+// وصفحة النظام الداخلي (oil.html) شرطٌ مثلها: التبويب الثاني جزء من التطبيق،
+// وعاملٌ يُفعَّل بدونها يترك التبويب بلا نسخة تعمل بلا إنترنت.
 // فشلُ التثبيت هنا يُبقي العامل القديم وهيكله، ويعيد المتصفح المحاولة لاحقاً.
 // و«./» و«./index.html» الصفحة نفسها (1.5 م.ب): تُنزَّل مرة وتُحفظ بالاسمين،
 // وكانت تُنزَّل مرتين فيطول التثبيت الأول ويُثقل على بيانات الهاتف.
@@ -39,14 +42,18 @@ self.addEventListener('install', e => {
     if (!page.ok) throw new Error('page unavailable');
     const body = await page.clone().text();
     if (!body.includes('"version": "' + VERSION + '"')) throw new Error('page is not version ' + VERSION);
+    const oil = await fetch('./oil.html', { cache: 'reload' });
+    if (!oil.ok) throw new Error('oil page unavailable');
+    if (!(await oil.clone().text()).includes('"version": "' + VERSION + '"')) throw new Error('oil page is not version ' + VERSION);
     // المخزن يُفتح بعد التحقق لا قبله: فتحه يُنشئه، وتثبيتٌ يُرفض أثناء النشر
     // كان يترك مخزناً فارغاً باسم الإصدار الجديد (كشفه اختبار tests/offline)
     const c = await caches.open(SHELL);
     await c.put('./index.html', page.clone());
     await c.put('./', page);
+    await c.put('./oil.html', oil);
     // أيقونة تعذّر جلبها تُؤخذ من هيكل الإصدار السابق (ما زال موجوداً حتى
     // activate) بدل أن تضيع معه حين يُحذف
-    await Promise.all(SHELL_FILES.filter(f => f !== './' && f !== './index.html').map(async f => {
+    await Promise.all(SHELL_FILES.filter(f => f !== './' && f !== './index.html' && f !== './oil.html').map(async f => {
       let res = null;
       try { res = await fetch(f, { cache: 'reload' }); } catch (err) { }
       if (!res || !res.ok) res = await caches.match(f);
@@ -97,6 +104,9 @@ self.addEventListener('activate', e => {
 
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
+// الصفحة التي يُفتح بها رابطٌ بلا إنترنت: صفحة النظام الداخلي لروابطها، والتعليمات لما سواها
+const pageOf = url => /\/oil\.html$/.test(url.pathname) ? './oil.html' : './index.html';
+
 // من المخزن أولاً، وإلا من الشبكة مع حفظ نسخة. الحفظ داخل waitUntil: بدونه
 // قد يُوقَف العامل بعد تسليم الرد وقبل اكتمال الكتابة، فلا يُحفظ شيء
 async function cacheFirst(e, name, keep) {
@@ -126,8 +136,9 @@ self.addEventListener('fetch', e => {
   // وإلا حفظ القارئُ نسخةً قديمة من المخزن وهو متصل
   if (req.cache === 'no-store' || req.cache === 'reload') return;
 
-  // صور الصفحات: من المخزن أولاً — فهي لا تتغير أبداً، وجلبها مرة يكفي
-  if (/\/pages\/page-\d+\.jpg$/.test(url.pathname)) {
+  // صور الصفحات: من المخزن أولاً — فهي لا تتغير أبداً، وجلبها مرة يكفي.
+  // صور النظام الداخلي في pages-oil بالمخزن نفسه: عناوينها مختلفة فلا تتداخل
+  if (/\/pages(-oil)?\/page-\d+\.jpg$/.test(url.pathname)) {
     e.respondWith(cacheFirst(e, PAGES, res => res.ok));
     return;
   }
@@ -138,7 +149,7 @@ self.addEventListener('fetch', e => {
   // حين يتبدّل العامل، فلا يبقى القارئ على نسخة قديمة دون علمه.
   e.respondWith((async () => {
     const cached = await caches.match(req) ||
-      (req.mode === 'navigate' ? await caches.match('./index.html') : undefined);
+      (req.mode === 'navigate' ? await caches.match(pageOf(url)) : undefined);
     const fresh = fetch(req).then(async res => {
       if (res.ok) {
         const copy = res.clone();
@@ -154,6 +165,6 @@ self.addEventListener('fetch', e => {
     // الصفحة بديلٌ لفتح الدليل فقط؛ لملفٍ آخر (أيقونة، manifest) تُعيد
     // الصفحةَ بحالة 200 فيُقرأ HTML على أنه صورة أو JSON
     return fresh.catch(async () =>
-      (req.mode === 'navigate' && await caches.match('./index.html')) || Response.error());
+      (req.mode === 'navigate' && await caches.match(pageOf(url))) || Response.error());
   })());
 });

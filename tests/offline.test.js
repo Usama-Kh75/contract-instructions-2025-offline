@@ -61,6 +61,7 @@ const server = http.createServer((req, res) => {
   if (state.version) {
     const name = path.basename(file);
     if (name === 'sw.js') body = Buffer.from(body.toString('utf8').replace("const VERSION = '" + VER + "'", "const VERSION = '" + state.version + "'"));
+    if (name === 'oil.html' && !state.staleOil) body = Buffer.from(body.toString('utf8').replace('"version": "' + VER + '"', '"version": "' + state.version + '"'));
     if (name === 'index.html' && !state.staleIndex) body = Buffer.from(body.toString('utf8').replace('"version": "' + VER + '"', '"version": "' + state.version + '"'));
   }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -116,6 +117,7 @@ async function waitFor(fn, ms = 15000, step = 200) {
     check('عامل الخدمة يعمل ويخدم الصفحة', controlled === true, controlled);
     const SHELL = 'cic2025-shell-v' + VER;
     check('الصفحة محفوظة باسميها', await cacheHas(SHELL, BASE) && await cacheHas(SHELL, BASE + 'index.html'));
+    check('صفحة النظام الداخلي (التبويب الثاني) محفوظة', await cacheHas(SHELL, BASE + 'oil.html'));
     check('الأيقونات والـ manifest محفوظة', await cacheHas(SHELL, BASE + 'manifest.json') && await cacheHas(SHELL, BASE + 'icon-192.png'));
     // الترحيل يجري في activate؛ انتظر اكتماله كله قبل الحكم
     const keys = await waitFor(async () => { const k = await cacheKeys(); return !k.includes('pages-v1') && !k.includes('shell-v1.0') && k; })
@@ -143,6 +145,12 @@ async function waitFor(fn, ms = 15000, step = 200) {
       catch (e) { return 'network-error'; }
     });
     check('ملفٌ غير محفوظ يفشل كخطأ شبكة لا كصفحة HTML', missing === 'network-error', missing);
+    // التبويب الثاني يفتح بلا إنترنت بصفحته هو، لا بصفحة التعليمات
+    await pg.goto(BASE + 'oil.html', { waitUntil: 'load' });
+    const oilOk = await pg.evaluate(() => typeof data === 'object' && data.clauses.length > 400 &&
+      document.querySelector('.doc-tab[aria-current="page"]').getAttribute('href') === 'oil.html');
+    check('النظام الداخلي يفتح بلا إنترنت', oilOk === true, oilOk);
+    await pg.goto(BASE, { waitUntil: 'load' });
     state.down = false;
 
     console.log('\n— لحظة النشر: العامل الجديد قبل صفحته —');
@@ -152,10 +160,18 @@ async function waitFor(fn, ms = 15000, step = 200) {
     await sleep(2500);
     check('لا يُثبَّت إصدار ناقص: العامل القديم باقٍ', await workerVersion() === VER, await workerVersion());
     check('الدليل المحفوظ لم يُمسّ', await cacheHas(SHELL, BASE) && !(await cacheKeys()).includes('cic2025-shell-v9.98'));
+    // والأمر نفسه إن تأخرت صفحة النظام الداخلي وحدها
+    state.version = '9.97';
+    state.staleIndex = false;
+    state.staleOil = true;
+    await pg.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()).catch(() => { }));
+    await sleep(2500);
+    check('صفحة النظام الداخلي القديمة تمنع التثبيت كذلك', await workerVersion() === VER && !(await cacheKeys()).includes('cic2025-shell-v9.97'), await workerVersion());
 
     console.log('\n— تحديث حقيقي —');
     state.version = '9.99';
     state.staleIndex = false;
+    state.staleOil = false;
     await pg.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()).catch(() => { }));
     check('الإصدار الجديد يتولّى الخدمة', await waitFor(async () => (await workerVersion()) === '9.99') === true);
     const bar = await waitFor(() => pg.evaluate(() => !document.getElementById('updateBar').hidden && document.getElementById('updateTitle').textContent));
