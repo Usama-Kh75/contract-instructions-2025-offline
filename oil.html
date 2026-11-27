@@ -1429,7 +1429,7 @@
       color: var(--text-muted);
     }
 
-    .toolbar a {
+    .toolbar a, .toolbar .zoom-link {
       color: var(--primary);
       text-decoration: none;
       font-size: 0.8rem;
@@ -1437,7 +1437,15 @@
       transition: color 0.15s ease;
     }
 
-    .toolbar a:hover {
+    .toolbar .zoom-link {
+      background: none;
+      border: 0;
+      padding: 0;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .toolbar a:hover, .toolbar .zoom-link:hover {
       color: var(--accent-gold);
     }
 
@@ -1724,6 +1732,11 @@
       display: flex;
       opacity: 1;
     }
+
+    /* the page behind the enlarged view stays where the reader left it: a
+       wheel over the picture used to scroll it away underneath */
+    html.lightbox-open { overflow: hidden; }
+    .lightbox-body { overscroll-behavior: contain; }
 
     .lightbox-header {
       position: absolute;
@@ -2056,7 +2069,7 @@
       </div>
       <div class="topbar-end">
         <span class="credit-badge" id="creditText">إعداد المهندس أسامة خليل هاشم</span>
-        <button class="btn-action theme-btn" id="themeToggle" type="button" title="تبديل الوضع الليلي/النهاري">🌓</button>      </div>
+        <button class="btn-action theme-btn" id="themeToggle" type="button" title="تبديل الوضع الليلي/النهاري" aria-label="تبديل الوضع الليلي/النهاري">🌓</button>      </div>
     </div>
   </header>
 
@@ -2082,7 +2095,7 @@
         <div class="search-input-wrapper">
           <span class="search-icon">🔍</span>
           <input class="search-input" id="searchInput" autocomplete="off" aria-describedby="searchTip" />
-          <button class="btn-clear" id="clearSearch" type="button" title="مسح">✕</button>
+          <button class="btn-clear" id="clearSearch" type="button" title="مسح" aria-label="مسح البحث">✕</button>
           <button class="btn-submit" type="submit">بحث فوري</button>
         </div>
         <p class="search-tip" id="searchTip">💡 ابحث بأي كلمة أو عبارة من النظام، أو اكتب «المادة» ورقمها للانتقال إليها مباشرة.</p>
@@ -2116,7 +2129,7 @@
       </div>
 
       <article class="chapter-focus">
-        <nav class="chapter-list" id="chapterList"></nav>
+        <nav class="chapter-list" id="chapterList" aria-label="قائمة الفصول"></nav>
 
         <div class="chapter-info">
           <div>
@@ -2154,7 +2167,9 @@
     </section>
 
     <!-- Search Results Workspace -->
-    <section class="workspace" id="workspace" aria-live="polite">
+    <!-- only the count is announced: a live region on the whole workspace
+         read every card and the clause text aloud on each search -->
+    <section class="workspace" id="workspace">
       <div>
         <div class="result-summary">
           <div>
@@ -2162,7 +2177,7 @@
             <h2 id="queryTitle"></h2>
             <button type="button" class="back-inline" id="navBackInline" hidden></button>
           </div>
-          <span class="count" id="resultCount"></span>
+          <span class="count" id="resultCount" role="status" aria-live="polite"></span>
         </div>
         <div class="result-list" id="resultList"></div>
       </div>
@@ -11007,6 +11022,34 @@
       stampEl.textContent = parts.join(' — ');
     }
 
+    // --- Storage keys ---
+    // localStorage is shared by every app on usama-kh75.github.io, so each key
+    // carries this app's prefix (the same «cic2025» as the service worker's
+    // caches). The first names had none: copy each old value once
+    // to its new name, so no reader loses the theme, page turns or search log.
+    // An old name that says it is ours is then removed; a generic one
+    // (lastSeenVersion…) is left alone, as it may belong to a neighbour.
+    {
+      const MOVES = [
+        ['lastSeenVersion', 'cic2025-last-seen-version', false],
+        ['installHintDismissed', 'cic2025-install-hint-dismissed', false],
+        ['pagesHintDismissed', 'cic2025-pages-hint-dismissed', false],
+        ['oilPagesHintDismissed', 'cic2025-oil-pages-hint-dismissed', true],
+        ['contracts_app_theme', 'cic2025-theme', true],
+        ['contracts_app_misses', 'cic2025-misses', true],
+        ['oil_app_misses', 'cic2025-oil-misses', true],
+        ['contracts_app_page_rotation', 'cic2025-page-rotation', true]
+      ];
+      try {
+        for (const [from, to, ours] of MOVES) {
+          const v = localStorage.getItem(from);
+          if (v === null) continue;
+          if (localStorage.getItem(to) === null) localStorage.setItem(to, v);
+          if (ours) localStorage.removeItem(from);
+        }
+      } catch (e) { /* التخزين غير متاح — لا شيء يُنقل */ }
+    }
+
     // --- Update notices ---
     // A legal reference must say when its text or tools changed, so the first
     // opening after a version bump says so once, with what changed. UI-only
@@ -11032,7 +11075,7 @@
     }
 
     {
-      const KEY = 'lastSeenVersion';
+      const KEY = 'cic2025-last-seen-version';
       const ver = typeof data.version === 'string' ? data.version : '';
       let seen = null;
       try { seen = localStorage.getItem(KEY); } catch (e) { }
@@ -11052,8 +11095,8 @@
     // --- Dark Mode / Light Mode Theme Toggle ---
     const themeToggleBtn = document.getElementById('themeToggle');
     const themeStore = {
-      get() { try { return localStorage.getItem('contracts_app_theme'); } catch (e) { return null; } },
-      set(v) { try { localStorage.setItem('contracts_app_theme', v); } catch (e) { /* التخزين غير متاح — يبقى الوضع لهذه الجلسة فقط */ } }
+      get() { try { return localStorage.getItem('cic2025-theme'); } catch (e) { return null; } },
+      set(v) { try { localStorage.setItem('cic2025-theme', v); } catch (e) { /* التخزين غير متاح — يبقى الوضع لهذه الجلسة فقط */ } }
     };
     const savedTheme = themeStore.get() || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
@@ -11070,6 +11113,8 @@
     function updateThemeIcon(t) {
       themeToggleBtn.textContent = t === 'dark' ? '☀️' : '🌙';
       themeToggleBtn.title = t === 'dark' ? 'التحويل إلى الوضع النهاري' : 'التحويل إلى الوضع الليلي';
+      // the icon alone was read out as its emoji name
+      themeToggleBtn.setAttribute('aria-label', themeToggleBtn.title);
     }
 
     // --- Failed Searches ---
@@ -11080,7 +11125,7 @@
     // and sends it on if they choose to.
     let lastQuery = '';
     const missStore = {
-      key: 'oil_app_misses',
+      key: 'cic2025-oil-misses',
       read() { try { return JSON.parse(localStorage.getItem(this.key) || '[]'); } catch (e) { return []; } },
       write(v) { try { localStorage.setItem(this.key, JSON.stringify(v.slice(-200))); } catch (e) { } },
       add(text) {
@@ -11403,7 +11448,7 @@
     // a reader turns them on every visit. Remember the turn per page, on this
     // device only — same as the failed-search log, no telemetry.
     const rotStore = {
-      key: 'contracts_app_page_rotation',
+      key: 'cic2025-page-rotation',
       read() { try { return JSON.parse(localStorage.getItem(this.key) || '{}'); } catch (e) { return {}; } },
       get(src) {
         const v = this.read()[src];
@@ -11547,6 +11592,7 @@
       syncLightboxPager();
       lightboxImg.src = src;
       lightbox.classList.add('active');
+      document.documentElement.classList.add('lightbox-open');
       lightboxBody.scrollTo(0, 0);
       // into the dialog, so Tab and a screen reader start inside it
       document.getElementById('lightboxCloseBtn').focus({ preventScroll: true });
@@ -11624,6 +11670,7 @@
     function closeLightbox(fromPop) {
       if (!lightbox.classList.contains('active')) return;
       lightbox.classList.remove('active');
+      document.documentElement.classList.remove('lightbox-open');
       // back to what opened it, so a keyboard reader carries on from there
       const back = lightboxReturnFocus;
       lightboxReturnFocus = null;
@@ -11814,7 +11861,7 @@
       const card = document.getElementById('installCard');
       const text = document.getElementById('installText');
       const go = document.getElementById('installGo');
-      const KEY = 'installHintDismissed';
+      const KEY = 'cic2025-install-hint-dismissed';
       const web = location.protocol === 'https:' || location.protocol === 'http:';
       const installed = window.navigator.standalone === true ||
         (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
@@ -11888,7 +11935,7 @@
       // never offered; the installed app is where the reader expects to be
       // ready offline, so ask there, at the top, until they are all saved.
       // After load: offlineStatus depends on declarations further down.
-      const PAGES_KEY = 'oilPagesHintDismissed';
+      const PAGES_KEY = 'cic2025-oil-pages-hint-dismissed';
       let pagesDismissed = false;
       try { pagesDismissed = localStorage.getItem(PAGES_KEY) === '1'; } catch (e) { }
       if (web && installed && !pagesDismissed && 'caches' in window) {
@@ -12671,7 +12718,10 @@
     }
 
     // --- Render Search Results ---
-    function renderResults() {
+    // record: only a fresh search logs a miss. Every other redraw (back to a
+    // query, «مسح السجل», showing loose matches) logged it again, so the log
+    // could never be cleared and the count grew with each return.
+    function renderResults(record) {
       const list = document.getElementById('resultList');
       list.replaceChildren();
       document.getElementById('resultCount').textContent = jumpUnit
@@ -12688,7 +12738,7 @@
 
       if (!results.length && !found) {
         shownResults = [];
-        missStore.add(lastQuery);
+        if (record === true) missStore.add(lastQuery);
         const e = node('div', 'empty');
         e.append(
           node('h3', '', 'لم يتم العثور على مادة مطابقة'),
@@ -12720,6 +12770,8 @@
         const b = node('button', 'result-card' + (c.id === selectedId ? ' selected' : ''));
         b.type = 'button';
         b.dataset.id = c.id;
+        // the chosen card was marked by colour alone; say it to a screen reader
+        b.setAttribute('aria-pressed', String(c.id === selectedId));
         b.append(node('span', 'idx', String(i + 1).padStart(2, '0')));
 
         const body = node('span', '');
@@ -12910,17 +12962,26 @@
 
     function selectResult(id) {
       selectedId = id;
-      document.querySelectorAll('.result-card').forEach(b => b.classList.toggle('selected', b.dataset.id === id));
+      document.querySelectorAll('.result-card').forEach(b => {
+        const on = b.dataset.id === id;
+        b.classList.toggle('selected', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
       const chosen = shownResults.find(c => c.id === id) || results.find(c => c.id === id);
       renderSource(chosen);
 
+      // to the top of the chosen clause: its title, text and copy/share
+      // buttons. It used to go to the page scan below them, so the reader saw
+      // a picture and had to scroll back up for the words they searched for.
       setTimeout(() => {
         const panel = document.getElementById('sourcePanel');
-        const page = document.getElementById('sourcePage');
         if (matchMedia('(min-width: 981px)').matches) {
-          panel.scrollTo({ top: Math.max((page?.offsetTop || 0) - 16, 0), behavior: 'smooth' });
+          panel.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
-          page?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          // the sticky top bar wraps to two rows on a phone; land below it
+          const bar = document.querySelector('.topbar');
+          const top = panel.getBoundingClientRect().top + scrollY - (bar ? bar.offsetHeight : 0) - 8;
+          window.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' });
         }
       }, 0);
     }
@@ -13014,12 +13075,10 @@
         openLightbox('.' + c.pageImage, clauseRef(c), c.title + ' · الصفحة المطبوعة ' + c.printedPage);
       };
 
-      const openModalBtn = node('a', '', '🔍 تكبير وقراءة الصفحة');
-      openModalBtn.href = '#';
-      openModalBtn.addEventListener('click', e => {
-        e.preventDefault();
-        zoomPage();
-      });
+      // a button, not a link to «#»: it opens a view, it goes nowhere
+      const openModalBtn = node('button', 'zoom-link', '🔍 تكبير وقراءة الصفحة');
+      openModalBtn.type = 'button';
+      openModalBtn.addEventListener('click', zoomPage);
       toolbar.append(openModalBtn);
 
       const imgWrapper = node('div', 'doc-img-wrapper');
@@ -13501,7 +13560,7 @@
       document.getElementById('chapters').style.display = 'none';
       document.getElementById('workspace').classList.add('visible');
       indexBtn.hidden = false;
-      renderResults();
+      renderResults(true);
       document.getElementById('workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 

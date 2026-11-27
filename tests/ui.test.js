@@ -150,7 +150,7 @@ async function run(dev, browser) {
   const headClause = await pg.evaluate(async () => {
     const c = data.clauses.find(x => x.title === 'الكفاءة المالية (التجهيز)');
     renderSource(c);
-    [...document.querySelectorAll('#sourcePage a')].find(a => a.textContent.includes('تكبير')).click();
+    document.querySelector('#sourcePage .zoom-link').click();
     await new Promise(r => setTimeout(r, 300));
     return { ref: lightboxRef.textContent, sub: lightboxSub.textContent };
   });
@@ -472,6 +472,93 @@ async function run(dev, browser) {
   check('الرابط على الموقع المنشور وبحروف لاتينية', /^https:\/\/usama-kh75\.github\.io\/contract-instructions-2025-offline\/#c\/[\x21-\x7e]+$/.test(shared.link), shared.link);
   if (dev.phone) check('الهاتف يفتح قائمة المشاركة', !!shared.got && shared.got.url === shared.link, shared.got);
   else check('الحاسوب ينسخ ولا يفتح قائمة المشاركة', shared.got === null, shared.got);
+
+  // اختيار نتيجة: يظهر نص البند تحت الشريط العلوي، لا صورة الصفحة وحدها
+  await pg.evaluate(() => performSearch('التأمينات الأولية'));
+  await sleep(600);
+  const second = (await pg.$$('.result-card'))[1];
+  await second.evaluate(b => b.scrollIntoView({ block: 'center' }));
+  await second.click();
+  // the smooth scroll runs ~1.5 s on a phone: wait until it has stopped
+  for (let last = -1, i = 0; i < 20; i++) {
+    await sleep(300);
+    const y = await pg.evaluate(() => Math.round(scrollY));
+    if (y === last) break;
+    last = y;
+  }
+  const picked = await pg.evaluate(() => {
+    const bar = document.querySelector('.topbar').getBoundingClientRect().bottom;
+    const r = document.querySelector('#sourcePanel .quote blockquote').getBoundingClientRect();
+    const h = document.querySelector('#sourcePanel .source-head').getBoundingClientRect();
+    const pressed = [...document.querySelectorAll('.result-card')].filter(b => b.getAttribute('aria-pressed') === 'true');
+    return { quoteTop: Math.round(r.top), headTop: Math.round(h.top), bar: Math.round(bar), vh: innerHeight, pressed: pressed.length, isSel: pressed[0] && pressed[0].classList.contains('selected') };
+  });
+  check('اختيار نتيجة يُظهر عنوان البند ونصه تحت الشريط العلوي',
+    picked.headTop >= picked.bar && picked.quoteTop >= picked.bar && picked.quoteTop < picked.vh, picked);
+  check('البطاقة المختارة وحدها aria-pressed', picked.pressed === 1 && picked.isSel, picked);
+
+  // نافذة التكبير: الصفحة خلفها لا تتمرر
+  const y0 = await pg.evaluate(() => Math.round(scrollY));
+  await pg.evaluate(() => document.querySelector('#sourcePage .zoom-link').click());
+  await sleep(700);
+  check('«تكبير وقراءة الصفحة» زرّ يفتح النافذة', await isActive(pg) &&
+    await pg.$eval('#sourcePage .zoom-link', e => e.tagName === 'BUTTON'));
+  await pg.mouse.move(dev.viewport.width / 2, dev.viewport.height / 2);
+  await pg.mouse.wheel({ deltaY: 3000 });
+  await sleep(600);
+  await pg.mouse.wheel({ deltaY: 3000 });
+  await sleep(600);
+  const y1 = await pg.evaluate(() => Math.round(scrollY));
+  check('الصفحة خلف نافذة التكبير لا تتمرر', y1 === y0, { y0, y1 });
+  await pg.keyboard.press('Escape');
+  await sleep(400);
+  check('إغلاق النافذة يعيد تمرير الصفحة',
+    await pg.evaluate(() => !document.documentElement.classList.contains('lightbox-open')));
+
+  // مفاتيح التخزين القديمة بلا بادئة: تُنقل إلى cic2025-…، ويُترك العام منها لجيران الموقع
+  if (!dev.phone) {
+    await pg.evaluate(() => {
+      ['cic2025-theme', 'cic2025-page-rotation', 'cic2025-install-hint-dismissed'].forEach(k => localStorage.removeItem(k));
+      localStorage.setItem('contracts_app_theme', 'dark');
+      localStorage.setItem('contracts_app_page_rotation', '{"./pages/page-88.jpg":90}');
+      localStorage.setItem('installHintDismissed', '1');
+    });
+    await pg.reload({ waitUntil: 'load' });
+    await sleep(900);
+    const moved = await pg.evaluate(() => ({
+      theme: document.documentElement.getAttribute('data-theme'),
+      newTheme: localStorage.getItem('cic2025-theme'),
+      oldTheme: localStorage.getItem('contracts_app_theme'),
+      rot: localStorage.getItem('cic2025-page-rotation'),
+      oldRot: localStorage.getItem('contracts_app_page_rotation'),
+      hint: localStorage.getItem('cic2025-install-hint-dismissed'),
+      oldHint: localStorage.getItem('installHintDismissed'),
+      unprefixed: Object.keys(localStorage).filter(k => !k.startsWith('cic2025-') && k !== 'installHintDismissed')
+    }));
+    check('المفاتيح القديمة تُنقل إلى بادئة cic2025 ولا تضيع السمة',
+      moved.theme === 'dark' && moved.newTheme === 'dark' && moved.oldTheme === null &&
+      moved.rot === '{"./pages/page-88.jpg":90}' && moved.oldRot === null && moved.hint === '1', moved);
+    check('الاسم العام (installHintDismissed) يُترك لجيران الموقع', moved.oldHint === '1', moved);
+    check('لا يكتب الدليل مفتاحاً بلا بادئة', moved.unprefixed.length === 0, moved.unprefixed);
+    await pg.evaluate(() => {
+      ['cic2025-theme', 'cic2025-page-rotation', 'cic2025-install-hint-dismissed', 'installHintDismissed'].forEach(k => localStorage.removeItem(k));
+    });
+
+    // «مسح السجل» يفرغ سجل البحث بلا نتيجة، ولا يعيد تسجيل الاستعلام المعروض
+    const cleared = await pg.evaluate(async () => {
+      const saved = localStorage.getItem(missStore.key);
+      localStorage.removeItem(missStore.key);
+      performSearch('كلمةلاوجودلهاأبداً');
+      await new Promise(r => setTimeout(r, 400));
+      const before = missStore.read().length;
+      [...document.querySelectorAll('.miss-actions button')].find(b => b.textContent.includes('مسح')).click();
+      await new Promise(r => setTimeout(r, 300));
+      const after = missStore.read().length;
+      if (saved === null) localStorage.removeItem(missStore.key); else localStorage.setItem(missStore.key, saved);
+      return { before, after, box: !!document.querySelector('.miss-box') };
+    });
+    check('«مسح السجل» يفرغه فعلاً', cleared.before === 1 && cleared.after === 0 && !cleared.box, cleared);
+  }
 
   check('لا أخطاء في الصفحة', errors.length === 0, errors);
   await pg.close();

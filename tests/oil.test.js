@@ -95,11 +95,11 @@ async function run(dev, browser) {
   });
   check('بحث «التأمينات الأولية» يجد بنوداً من النظام', found.n > 0 && found.allOil, found);
   const misses = await pg.evaluate(async () => {
-    localStorage.removeItem('oil_app_misses');
-    const before = localStorage.getItem('contracts_app_misses');
+    localStorage.removeItem('cic2025-oil-misses');
+    const before = localStorage.getItem('cic2025-misses');
     performSearch('كلمةلاوجودلها');
     await new Promise(r => setTimeout(r, 500));
-    return { oil: localStorage.getItem('oil_app_misses') || '', main: localStorage.getItem('contracts_app_misses') === before };
+    return { oil: localStorage.getItem('cic2025-oil-misses') || '', main: localStorage.getItem('cic2025-misses') === before };
   });
   check('البحث بلا نتيجة يُسجَّل في سجل النظام لا سجل التعليمات', misses.oil.includes('كلمةلاوجودلها') && misses.main, misses);
   const jump = await pg.evaluate(async () => {
