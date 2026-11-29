@@ -106,6 +106,26 @@ async function run(dev, browser) {
     return { word, id: cand.c.id, plain: has(word), ala: has(word + ' على'), ila: has('إلى ' + word) };
   });
   check('«على» و«إلى» لا تُشترطان في نتائج البحث', !stop.none && stop.plain && stop.ala && stop.ila, stop);
+  // «العطاء الموزون» لفظ ميداني لا يرد في النظام: يصل إلى بنود «أوطأ عطاء
+  // متوازن» الثلاثة نتائجَ مباشرة، وكل تنبيه بأنه لا يرد حرفياً يسمّي النظام
+  // لا التعليمات (كانت العبارات ثابتة بلفظ التعليمات في القالب)
+  const weighted = await pg.evaluate(async () => {
+    performSearch('العطاء الموزون');
+    await new Promise(r => setTimeout(r, 500));
+    const txt = s => [...document.querySelectorAll(s)].map(e => e.textContent);
+    return {
+      ids: [...document.querySelectorAll('.result-card')].map(b => b.dataset.id).sort(),
+      badges: txt('.via-concept'),
+      bar: txt('.concept-top').join(' '),
+      chips: txt('.concept-chip')
+    };
+  });
+  check('«العطاء الموزون» يجد بنود «متوازن» الثلاثة وحدها',
+    weighted.ids.join() === ['oil-a12-2-1-works-award-basis', 'oil-a12-3-1-supply-award-basis', 'oil-a13-11-final-minutes'].join(), weighted.ids);
+  check('شارة «لا يرد حرفياً» تسمّي النظام، والشريط يذكر أن النظام لا يحدد آلية',
+    weighted.badges.length === 3 && weighted.badges.every(b => b === 'مصطلح مفاهيمي — لا يرد حرفياً في نص النظام') &&
+    weighted.bar.includes('ولا يرد حرفياً في النظام.') && weighted.bar.includes('ولا طريقة لتعديل أسعاره') &&
+    !weighted.bar.includes('التعليمات') && weighted.chips.some(c => c.startsWith('عطاء متوازن (3)')), weighted);
   // حجم صور الصفحات في بطاقة التثبيت من بيانات الوثيقة: كان نصاً ثابتاً
   // بحجم صور التعليمات (31 م.ب) فظهر في صفحة النظام وصوره 5 م.ب
   const html = { oil: fs.readFileSync(path.join(ROOT, 'oil.html'), 'utf8'), main: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') };

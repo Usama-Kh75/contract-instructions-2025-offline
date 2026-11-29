@@ -4209,7 +4209,7 @@
         else if (tag) body.append(node('span', 'via-tag via-loose', tag));
         else if (keywordOnly(c, nq)) body.append(node('span', 'via-tag via-concept',
           nowhereLiteral(nq)
-            ? 'مصطلح مفاهيمي — لا يرد حرفياً في نص التعليمات'
+            ? 'مصطلح مفاهيمي — لا يرد حرفياً في نص @@S:dataName@@'
             : 'مطابقة عبر الكلمات المفتاحية لهذا البند، لا عبر نصه'));
         b.append(body, node('span', 'check', '✓'));
         b.addEventListener('click', () => selectResult(c.id));
@@ -4242,7 +4242,7 @@
         });
         const fieldOnly = nowhereLiteral(nq) && named.length > 0 && named.every(nowhereLiteral);
         if (fieldOnly) top.append(node('p', 'concept-warn',
-          'تنبيه: «' + lastQuery.trim() + '» مصطلح مفاهيمي من ألفاظ الميدان، ولا يرد حرفياً في التعليمات. ' +
+          'تنبيه: «' + lastQuery.trim() + '» مصطلح مفاهيمي من ألفاظ الميدان، ولا يرد حرفياً في @@S:dataName@@. ' +
           'والبنود المقترحة تقابله بألفاظ المستند نفسه.'));
         const head = node('p', 'concept-head');
         head.append(node('strong', '', 'مفهوم: ' + found.def.label));
@@ -4264,7 +4264,7 @@
           const field = nowhereLiteral(q(t));
           const chip = node('button', 'concept-chip' + (field ? ' concept-chip-field' : ''), t + ' (' + n + ')');
           chip.type = 'button';
-          chip.title = 'ابحث بلفظ «' + t + '» ثم عُد إلى بحثك بزر العودة' + (field ? ' — لفظ ميداني لا يرد حرفياً في التعليمات' : '');
+          chip.title = 'ابحث بلفظ «' + t + '» ثم عُد إلى بحثك بزر العودة' + (field ? ' — لفظ ميداني لا يرد حرفياً في @@S:dataName@@' : '');
           // the reader's own query must stay one press away: a wording is a
           // detour, and losing «عطاء موزون» to «جدول الكميات المسعر» left no
           // way back to the concept they were studying
@@ -4275,7 +4275,7 @@
           (field ? fieldChips : docChips).append(chip);
         }
         if (docChips.childElementCount) top.append(node('p', 'concept-row', 'يسمّيه المستند:'), docChips);
-        if (fieldChips.childElementCount) top.append(node('p', 'concept-row', 'ومن ألفاظ الميدان (لا ترد حرفياً في التعليمات):'), fieldChips);
+        if (fieldChips.childElementCount) top.append(node('p', 'concept-row', 'ومن ألفاظ الميدان (لا ترد حرفياً في @@S:dataName@@):'), fieldChips);
         if (found.def.note) top.append(node('p', 'concept-note', found.def.note));
         if (!found.extras.length) {
           // nothing to add: the clauses that name the concept are already listed
