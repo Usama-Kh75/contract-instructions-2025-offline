@@ -447,21 +447,42 @@ async function run(dev, browser) {
              kind: selectedKind };
   });
   check('من المادة (16) إلى ضوابط (14) التي أحالت إليها', !!hop && hop.kind === 'annex' && hop.chapters === 'block' && !!hop.open, hop);
-  // والإحالة داخل نص البند في قائمة «في هذه الصفحة» رابطٌ معه الإشعار، ويفتح في مكانه
+  // والإحالة داخل نص البند في قائمة «في هذه الصفحة» رابطٌ معه الإشعار: بند واحد يفتح في مكانه، وبند كامل يذهب إلى شاشة البحث
   const inList = await pg.evaluate(() => {
-    const src = data.clauses.find(x => x.article === 'ضوابط رقم (2)' && x.clause === 'ثالثاً / 5');
-    openClauseAt(src);
-    const body = document.querySelector('.pi-body:not([hidden])');
-    const hint = !!(body && body.querySelector('.ref-hint'));
-    const link = body && [...body.querySelectorAll('.pi-text .ref-link')].find(b => b.textContent.includes('(رابعاً)'));
-    if (!link) return { hint, link: false };
-    link.click();
-    return { hint, link: true,
-             chapters: getComputedStyle(document.getElementById('chapters')).display,
-             open: (document.querySelector('.pi-item[aria-expanded=true] .pi-num') || {}).textContent };
+    const follow = (article, clause, has) => {
+      openClauseAt(data.clauses.find(x => x.article === article && x.clause === clause));
+      const body = document.querySelector('.pi-body:not([hidden])');
+      const hint = !!(body && body.querySelector('.ref-hint'));
+      const link = body && [...body.querySelectorAll('.pi-text .ref-link')].find(b => b.textContent.includes(has));
+      if (!link) return { hint, link: false };
+      link.click();
+      return { hint, link: true,
+               chapters: getComputedStyle(document.getElementById('chapters')).display,
+               open: (document.querySelector('.pi-item[aria-expanded=true] .pi-num') || {}).textContent,
+               title: document.getElementById('queryTitle').textContent,
+               shown: shownResults.length,
+               back: !document.getElementById('navBack').hidden };
+    };
+    const one = follow('المادة (27)', 'ثانياً / أ', '(ط)');
+    showChapters();
+    const whole = follow('ضوابط رقم (2)', 'ثالثاً / 5', '(رابعاً)');
+    const backName = document.getElementById('navBackBtn').textContent;
+    document.getElementById('navBackBtn').click();
+    return new Promise(res => setTimeout(() => {
+      const back = { name: backName,
+        chapters: getComputedStyle(document.getElementById('chapters')).display,
+        open: (document.querySelector('.pi-item[aria-expanded=true] .pi-num') || {}).textContent,
+        hidden: document.getElementById('navBack').hidden };
+      showChapters();
+      res({ one, whole, back });
+    }, 500));
   });
-  check('إحالة في نص البند بقائمة الصفحة رابطٌ مع الإشعار وتفتح في مكانها',
-    inList.hint && inList.link && inList.chapters === 'block' && inList.open === 'رابعاً / 1 / أ', inList);
+  check('إحالة إلى بند واحد في قائمة الصفحة: رابطٌ مع الإشعار ويفتح في مكانه',
+    inList.one.hint && inList.one.link && inList.one.chapters === 'block' && inList.one.open === 'ثانياً / ط', inList.one);
+  check('إحالة إلى «البند (رابعاً)» كله من قائمة الصفحة: شاشة البحث بفروعه الثلاثة وزر العودة',
+    inList.whole.hint && inList.whole.link && inList.whole.chapters === 'none' && inList.whole.title === '«ضوابط رقم (2) / رابعاً»' && inList.whole.shown === 3 && inList.whole.back, inList.whole);
+  check('زر العودة بعد إحالة «رابعاً» يعيد إلى البند في قائمة الصفحة',
+    inList.back.name.includes('ثالثاً / 5') && inList.back.chapters === 'block' && inList.back.open === 'ثالثاً / 5' && inList.back.hidden, inList.back);
   // وفي شاشة البحث عبر مسار الإحالات، مع طريق العودة
   const viaSearch = await pg.evaluate(() => {
     showArticle('المادة (28)');

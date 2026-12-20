@@ -1583,6 +1583,9 @@
       cursor: pointer;
       border-bottom: 1.5px solid currentColor;
       text-decoration: none;
+      /* a button centres its text: a reference that wraps in a narrow column
+         sat in the middle of the line instead of following the sentence */
+      text-align: start;
     }
 
     .ref-link:hover, .ref-link:focus-visible { background: var(--primary-glow); border-radius: 3px; }
@@ -1592,7 +1595,8 @@
       margin: 0 0 8px;
       font-size: 0.76rem;
       font-weight: 700;
-      color: var(--text-subtle);
+      /* --text-subtle on --gold-bg is 2.97:1 by day; this is 5.1:1 and 6.6:1 */
+      color: var(--text-muted);
     }
 
     .via-tag {
@@ -12628,7 +12632,7 @@
     }
 
     // label: what the way back names; by default the clause being left
-    function pushTrail(label) {
+    function pushTrail(label, browse) {
       const from = currentClause();
       navStack.push({
         results, shownResults, selectedId, jumpUnit, lastQuery,
@@ -12636,6 +12640,7 @@
         title: document.getElementById('queryTitle').textContent,
         searchValue: searchInput.value,
         scrollY: window.scrollY,
+        browse: browse || null,
         label: label || (from ? from.article + ' / ' + from.clause : 'الموضع السابق')
       });
       try { history.pushState({ nav: navStack.length }, ''); navDepth = navStack.length; } catch (e) { }
@@ -12659,6 +12664,17 @@
       searchInput.value = snap.searchValue;
       clearSearchBtn.style.display = snap.searchValue ? 'block' : 'none';
       syncTrail();
+      if (snap.browse) {
+        // the reader left from the page list: put the chapters screen back
+        // (showChapters without clearing the trail) and reopen the clause
+        results = []; shownResults = []; jumpUnit = null; lastQuery = '';
+        selectedId = null; conceptAdded = false; looseShown = false;
+        document.getElementById('workspace').classList.remove('visible');
+        document.getElementById('chapters').style.display = 'block';
+        indexBtn.hidden = true;
+        openClauseAt(snap.browse);
+        return;
+      }
       renderResults();
       window.scrollTo({ top: snap.scrollY });
     }
@@ -12697,7 +12713,8 @@
 
     // follow: what pressing a reference does. By default it goes through the
     // search screen's reference trail; the page list passes its own, so a
-    // reference there opens in place like the «أُحيل إليه من» links beside it.
+    // reference to one clause opens in place like the «أُحيل إليه من» links
+    // beside it. follow decides for itself what to do.
     function linkRefs(text, selfArticle, selfClause, follow) {
       const src = String(text ?? '');
       const frag = document.createDocumentFragment();
@@ -13451,12 +13468,17 @@
         body.hidden = true;
         body.append(node('span', 'pi-label', c.verbatim === false ? 'صياغة مختصرة للتيسير' : 'النص الحرفي'));
         // the references in the text are links here too, with the same notice
-        // as on the search screen; before, this list printed them as plain text
-        // A reference to a whole unit or a whole group lands on its first
-        // clause in printed order (articleIndex is sorted that way).
+        // as on the search screen; before, this list printed them as plain text.
+        // Only a reference to one clause opens in place. One to a whole unit
+        // or a whole group («البند (رابعاً)») goes to the search screen with
+        // all its branches, and the way back returns to this clause in the
+        // page list.
         const text = node('p', 'pi-text');
         const linked = linkRefs(c.officialText, c.article, c.clause,
-          r => { const t = r.clause || (articleIndex.get(r.article) || [])[0]; if (t) openClauseAt(t); });
+          r => {
+            if (r.group || !r.clause) { pushTrail(c.article + ' / ' + c.clause, c); showArticle(r.article, null, r.group); return; }
+            openClauseAt(r.clause);
+          });
         if (linked) {
           body.append(node('p', 'ref-hint', '🔗 العبارات الملوّنة أدناه روابط — انقر عليها للانتقال إلى الإحالة.'));
           text.append(linked);
