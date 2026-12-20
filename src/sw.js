@@ -168,6 +168,17 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cached = await caches.match(req) ||
       (req.mode === 'navigate' ? await caches.match(pageOf(url)) : undefined);
+    if (cached) {
+      // الجلب في الخلفية يسأل الخادم ولا يقبل نسخة ذاكرة HTTP المؤقتة: GitHub
+      // Pages يردّ max-age=600، فالجلب المعتاد كان يعيد نسخة قدّمها الخادم قبل
+      // النشر ويكتبها فوق الصفحة الجديدة التي ثبّتها العامل للتو، فيُخدم
+      // القديم في الفتحة التالية (يكشفه اختبار «ذاكرة HTTP المؤقتة»).
+      // وردٌّ مُحوَّل لا يُخزَّن: لا يصلح جواباً لطلب تنقّل
+      e.waitUntil(fetch(req.url, { cache: 'no-cache' }).then(async res => {
+        if (res.ok && !res.redirected) await (await caches.open(SHELL)).put(req, res);
+      }).catch(() => { }));
+      return cached;
+    }
     const fresh = fetch(req).then(async res => {
       if (res.ok) {
         const copy = res.clone();
@@ -176,10 +187,6 @@ self.addEventListener('fetch', e => {
       }
       return res;
     });
-    if (cached) {
-      e.waitUntil(fresh.catch(() => { }));
-      return cached;
-    }
     // الصفحة بديلٌ لفتح الدليل فقط؛ لملفٍ آخر (أيقونة، manifest) تُعيد
     // الصفحةَ بحالة 200 فيُقرأ HTML على أنه صورة أو JSON
     return fresh.catch(async () =>

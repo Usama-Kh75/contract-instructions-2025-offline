@@ -43,7 +43,7 @@ function check(name, ok, detail) {
 }
 
 // ---------- الخادم ----------
-const state = { down: false, version: null, staleIndex: false, tweak: false, staleBuild: false };
+const state = { down: false, version: null, staleIndex: false, tweak: false, tweak2: false, staleBuild: false, maxAge: false };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css', '.webmanifest': 'application/manifest+json' };
 
@@ -60,6 +60,7 @@ function pageText(n) {
   let t = read(n);
   if (state.version) t = t.replace('"version": "' + VER + '"', '"version": "' + state.version + '"');
   if (state.tweak) t += '\n<!-- tweak -->';
+  if (state.tweak2) t += '\n<!-- tweak2 -->';
   return t;
 }
 // sw.js «المنشور»: البصمة تُحسب على الصفحتين المنشورتين (لا القديمتين) كما يفعل البناء
@@ -86,7 +87,9 @@ const server = http.createServer((req, res) => {
   const name = path.basename(file);
   let body = fs.readFileSync(file);
   if (name === 'sw.js' || name === 'index.html' || name === 'oil.html') body = Buffer.from(served(name));
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+  // GitHub Pages يردّ للصفحات max-age=600؛ وsw.js بلا تخزين مؤقت دائماً
+  const httpCached = state.maxAge && (name === 'index.html' || name === 'oil.html');
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': httpCached ? 'max-age=600' : 'no-cache' });
   res.end(body);
 });
 
@@ -224,6 +227,28 @@ async function waitFor(fn, ms = 15000, step = 200) {
     const bar2 = await waitFor(() => pg.evaluate(() => !document.getElementById('updateBar').hidden && document.getElementById('updateTitle').textContent));
     check('الصفحة القديمة ترى «يتوفر تحديث للدليل»', typeof bar2 === 'string' && /يتوفر تحديث للدليل/.test(bar2), bar2);
     state.tweak = false;
+
+    console.log('\n— ذاكرة HTTP المؤقتة (GitHub يردّ max-age=600) —');
+    // نسخة قديمة قدّمها الخادم قبل النشر تبقى في ذاكرة HTTP عشر دقائق؛ والجلب
+    // في الخلفية لا يجوز أن يكتبها فوق الصفحة الجديدة التي ثبّتها العامل للتو
+    state.maxAge = true;
+    await pg.goto(BASE, { waitUntil: 'load' });
+    await sleep(1500);                      // الجلب في الخلفية يضع النسخة «القديمة» في ذاكرة HTTP
+    const shellBefore = await shellNow();
+    state.tweak2 = true;                    // النشر: بناء جديد بالإصدار نفسه
+    await upd();
+    const shell2 = await waitFor(async () => { const k = await shellNow(); return k.length === 1 && k[0] !== shellBefore[0] && k; });
+    check('البناء الجديد ثُبّت قبل الفتح', Array.isArray(shell2), shell2);
+    const shellText = () => pg.evaluate(async name => {
+      const r = await caches.match(location.origin + '/', { cacheName: name });
+      return r ? await r.text() : null;
+    }, shell2[0]);
+    check('الهيكل المثبّت يحمل الصفحة الجديدة', (await shellText() || '').includes('<!-- tweak2 -->'));
+    await pg.goto(BASE, { waitUntil: 'load' });
+    await sleep(1500);                      // يكتمل الجلب في الخلفية
+    check('الجلب في الخلفية لا يعيد كتابة صفحة قديمة من ذاكرة HTTP', (await shellText() || '').includes('<!-- tweak2 -->'));
+    state.maxAge = false;
+    state.tweak2 = false;
 
     console.log('\n— حفظ صور الصفحات كلها —');
     await pg.evaluate(() => document.getElementById('offlineBtn').click());
