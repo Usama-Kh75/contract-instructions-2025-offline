@@ -27660,7 +27660,10 @@
       if (snap) restoreTrail(snap);
     }
 
-    function linkRefs(text, selfArticle, selfClause) {
+    // follow: what pressing a reference does. By default it goes through the
+    // search screen's reference trail; the page list passes its own, so a
+    // reference there opens in place like the «أُحيل إليه من» links beside it.
+    function linkRefs(text, selfArticle, selfClause, follow) {
       const src = String(text ?? '');
       const frag = document.createDocumentFragment();
       let last = 0, m, made = 0;
@@ -27674,7 +27677,10 @@
         const btn = node('button', 'ref-link', m[0]);
         btn.type = 'button';
         btn.title = 'انتقل إلى ' + article + (group ? ' / ' + group : clause ? ' / ' + clause.clause : '');
-        btn.addEventListener('click', () => { pushTrail(); showArticle(article, !group && clause ? clause.id : null, group); });
+        btn.addEventListener('click', e => {
+          if (follow) { e.stopPropagation(); follow(r); return; }
+          pushTrail(); showArticle(article, !group && clause ? clause.id : null, group);
+        });
         frag.append(btn);
         last = m.index + m[0].length;
         made++;
@@ -28408,9 +28414,19 @@
         b.append(node('span', 'pi-num', c.clause), node('span', 'pi-title', c.title));
         const body = node('div', 'pi-body');
         body.hidden = true;
-        body.append(
-          node('span', 'pi-label', c.verbatim === false ? 'صياغة مختصرة للتيسير' : 'النص الحرفي'),
-          node('p', 'pi-text', c.officialText));
+        body.append(node('span', 'pi-label', c.verbatim === false ? 'صياغة مختصرة للتيسير' : 'النص الحرفي'));
+        // the references in the text are links here too, with the same notice
+        // as on the search screen; before, this list printed them as plain text
+        // A reference to a whole unit or a whole group lands on its first
+        // clause in printed order (articleIndex is sorted that way).
+        const text = node('p', 'pi-text');
+        const linked = linkRefs(c.officialText, c.article, c.clause,
+          r => { const t = r.clause || (articleIndex.get(r.article) || [])[0]; if (t) openClauseAt(t); });
+        if (linked) {
+          body.append(node('p', 'ref-hint', '🔗 العبارات الملوّنة أدناه روابط — انقر عليها للانتقال إلى الإحالة.'));
+          text.append(linked);
+        } else text.textContent = c.officialText;
+        body.append(text);
         if (c.explanation) body.append(node('span', 'pi-label', 'التفسير المبسط'), node('p', 'pi-explain', c.explanation));
         // an action, so a verb; and first, with the clause's other action on
         // the search screen («نسخ السند») in the same place

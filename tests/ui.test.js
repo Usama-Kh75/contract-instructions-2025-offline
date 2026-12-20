@@ -447,6 +447,21 @@ async function run(dev, browser) {
              kind: selectedKind };
   });
   check('من المادة (16) إلى ضوابط (14) التي أحالت إليها', !!hop && hop.kind === 'annex' && hop.chapters === 'block' && !!hop.open, hop);
+  // والإحالة داخل نص البند في قائمة «في هذه الصفحة» رابطٌ معه الإشعار، ويفتح في مكانه
+  const inList = await pg.evaluate(() => {
+    const src = data.clauses.find(x => x.article === 'ضوابط رقم (2)' && x.clause === 'ثالثاً / 5');
+    openClauseAt(src);
+    const body = document.querySelector('.pi-body:not([hidden])');
+    const hint = !!(body && body.querySelector('.ref-hint'));
+    const link = body && [...body.querySelectorAll('.pi-text .ref-link')].find(b => b.textContent.includes('(رابعاً)'));
+    if (!link) return { hint, link: false };
+    link.click();
+    return { hint, link: true,
+             chapters: getComputedStyle(document.getElementById('chapters')).display,
+             open: (document.querySelector('.pi-item[aria-expanded=true] .pi-num') || {}).textContent };
+  });
+  check('إحالة في نص البند بقائمة الصفحة رابطٌ مع الإشعار وتفتح في مكانها',
+    inList.hint && inList.link && inList.chapters === 'block' && inList.open === 'رابعاً / 1 / أ', inList);
   // وفي شاشة البحث عبر مسار الإحالات، مع طريق العودة
   const viaSearch = await pg.evaluate(() => {
     showArticle('المادة (28)');
