@@ -43,9 +43,36 @@ function check(name, ok, detail) {
 }
 
 // ---------- الخادم ----------
-const state = { down: false, version: null, staleIndex: false };
+const state = { down: false, version: null, staleIndex: false, tweak: false, staleBuild: false };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css', '.webmanifest': 'application/manifest+json' };
+
+// بصمة البناء كما يحسبها build.js: FNV-1a على نص الصفحتين معاً
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+const read = n => fs.readFileSync(path.join(ROOT, n), 'utf8');
+const BUILD0 = (read('sw.js').match(/const BUILD = '([0-9a-f]{8})'/) || [])[1];
+// الصفحتان كما يقدّمهما الخادم «بعد النشر»: الإصدار المعلَن، وتعديل بلا رفع الإصدار
+function pageText(n) {
+  let t = read(n);
+  if (state.version) t = t.replace('"version": "' + VER + '"', '"version": "' + state.version + '"');
+  if (state.tweak) t += '\n<!-- tweak -->';
+  return t;
+}
+// sw.js «المنشور»: البصمة تُحسب على الصفحتين المنشورتين (لا القديمتين) كما يفعل البناء
+function served(n) {
+  if (n === 'index.html' || n === 'oil.html') {
+    // الصفحة القديمة العالقة: تُقدَّم كما كانت قبل النشر
+    if ((n === 'index.html' && state.staleIndex) || (n === 'oil.html' && state.staleOil) || state.staleBuild) return read(n);
+    return pageText(n);
+  }
+  let t = read('sw.js');
+  if (state.version) t = t.replace("const VERSION = '" + VER + "'", "const VERSION = '" + state.version + "'");
+  return t.replace("const BUILD = '" + BUILD0 + "'", "const BUILD = '" + fnv1a(pageText('index.html') + pageText('oil.html')) + "'");
+}
 
 const server = http.createServer((req, res) => {
   // «الإنترنت مقطوع»: لا جواب، كما يرى المتصفح عند انقطاع الشبكة
@@ -56,14 +83,9 @@ const server = http.createServer((req, res) => {
   if (p.endsWith('/')) p += 'index.html';
   const file = path.join(ROOT, path.normalize(p).replace(/^([\\/])+/, ''));
   if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('not found'); }
+  const name = path.basename(file);
   let body = fs.readFileSync(file);
-  // «نشر» إصدار جديد: الرقم نفسه يتغير في الصفحة وفي العامل، كما يفعل build.js
-  if (state.version) {
-    const name = path.basename(file);
-    if (name === 'sw.js') body = Buffer.from(body.toString('utf8').replace("const VERSION = '" + VER + "'", "const VERSION = '" + state.version + "'"));
-    if (name === 'oil.html' && !state.staleOil) body = Buffer.from(body.toString('utf8').replace('"version": "' + VER + '"', '"version": "' + state.version + '"'));
-    if (name === 'index.html' && !state.staleIndex) body = Buffer.from(body.toString('utf8').replace('"version": "' + VER + '"', '"version": "' + state.version + '"'));
-  }
+  if (name === 'sw.js' || name === 'index.html' || name === 'oil.html') body = Buffer.from(served(name));
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
   res.end(body);
 });
@@ -115,7 +137,7 @@ async function waitFor(fn, ms = 15000, step = 200) {
     await pg.goto(BASE, { waitUntil: 'load' });
     const controlled = await waitFor(() => pg.evaluate(() => !!navigator.serviceWorker.controller));
     check('عامل الخدمة يعمل ويخدم الصفحة', controlled === true, controlled);
-    const SHELL = 'cic2025-shell-v' + VER;
+    const SHELL = 'cic2025-shell-v' + VER + '-' + BUILD0;
     check('الصفحة محفوظة باسميها', await cacheHas(SHELL, BASE) && await cacheHas(SHELL, BASE + 'index.html'));
     check('صفحة النظام الداخلي (التبويب الثاني) محفوظة', await cacheHas(SHELL, BASE + 'oil.html'));
     check('الأيقونات والـ manifest محفوظة', await cacheHas(SHELL, BASE + 'manifest.json') && await cacheHas(SHELL, BASE + 'icon-192.png'));
@@ -177,11 +199,31 @@ async function waitFor(fn, ms = 15000, step = 200) {
     const bar = await waitFor(() => pg.evaluate(() => !document.getElementById('updateBar').hidden && document.getElementById('updateTitle').textContent));
     check('الزملاء يرون «يتوفر إصدار أحدث»', typeof bar === 'string' && /يتوفر إصدار أحدث.*9\.99/.test(bar), bar);
     const after = await waitFor(async () => { const k = await cacheKeys(); return !k.includes(SHELL) && k; });
-    check('مخزن الإصدار القديم حُذف', Array.isArray(after) && after.includes('cic2025-shell-v9.99'), after);
+    check('مخزن الإصدار القديم حُذف', Array.isArray(after) && after.some(k => k.startsWith('cic2025-shell-v9.99-')), after);
     check('صور الصفحات المحفوظة بقيت بعد التحديث', await cacheHas('cic2025-pages-v1', img8));
     await pg.reload({ waitUntil: 'load' });
     const done = await waitFor(() => pg.evaluate(() => data.version === '9.99' && !document.getElementById('updateBar').hidden && document.getElementById('updateTitle').textContent));
     check('بعد الفتح: «تم تحديث الدليل إلى الإصدار 9.99»', typeof done === 'string' && /تم تحديث الدليل إلى الإصدار 9\.99/.test(done), done);
+
+    console.log('\n— بناء جديد بالإصدار نفسه —');
+    const shellNow = async () => (await cacheKeys()).filter(k => k.startsWith('cic2025-shell-v'));
+    const shell0 = await shellNow();
+    const upd = () => pg.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()).catch(() => { }));
+    check('بناءان مختلفان بنفس الإصدار يعطيان sw.js مختلفاً',
+      (() => { state.tweak = false; const a = served('sw.js'); state.tweak = true; const b = served('sw.js'); state.tweak = false; return a !== b; })());
+    // عامل ببناء جديد وصفحة قديمة (لحظة النشر): يُرفض
+    state.tweak = true; state.staleBuild = true;
+    await upd(); await sleep(2500);
+    check('عامل ببناء جديد مع صفحة لا تطابق بصمته يُرفض', JSON.stringify(await shellNow()) === JSON.stringify(shell0), await shellNow());
+    // اكتمل النشر: يُثبَّت، ويظهر شريط التحديث للصفحة المحكومة بالعامل القديم
+    await pg.evaluate(() => { document.getElementById('updateBar').hidden = true; });
+    state.staleBuild = false;
+    await upd();
+    const shell1 = await waitFor(async () => { const k = await shellNow(); return k.length === 1 && k[0] !== shell0[0] && k; });
+    check('البناء الجديد يُثبَّت باسم مخزن هيكل مختلف ويُحذف القديم', Array.isArray(shell1) && shell1[0].startsWith('cic2025-shell-v9.99-'), shell1);
+    const bar2 = await waitFor(() => pg.evaluate(() => !document.getElementById('updateBar').hidden && document.getElementById('updateTitle').textContent));
+    check('الصفحة القديمة ترى «يتوفر تحديث للدليل»', typeof bar2 === 'string' && /يتوفر تحديث للدليل/.test(bar2), bar2);
+    state.tweak = false;
 
     console.log('\n— حفظ صور الصفحات كلها —');
     await pg.evaluate(() => document.getElementById('offlineBtn').click());

@@ -210,8 +210,23 @@ function main() {
     built.push({ d, data, integrity, out, files, stamp: path.join(d.dir, '.built-hash') });
   }
 
+  // بصمة البناء: تتغير مع كل بناء يغيّر الصفحتين، فيتغير sw.js حتى لو بقي
+  // رقم الإصدار، ويلتقط المتصفح عاملاً جديداً. ليست البصمة الرقمية المعتمدة
+  // ولا تدخل فيها. تُحسب على ما يُكتب على القرص (index.html وoil.html).
+  const pageOut = name => {
+    const b = built.find(x => x.d.outputs.includes(name));
+    if (!b) throw new Error('لا مُخرَج باسم ' + name);
+    return b.out;
+  };
+  const BUILD = fnv1a(pageOut('index.html') + pageOut('oil.html'));
+  const meta = readJson(path.join(SRC, 'meta.json'));
+  const swOut = lf(fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8'))
+    .replace('@@VERSION@@', meta.version).replace('@@BUILD@@', BUILD);
+  const swPath = path.join(ROOT, 'sw.js');
+
   if (CHECK) {
-    const ok = built.every(b => b.files.every(x => x.same)) && readme === readmeOld;
+    const swSame = fs.existsSync(swPath) && lf(fs.readFileSync(swPath, 'utf8')) === swOut;
+    const ok = built.every(b => b.files.every(x => x.same)) && readme === readmeOld && swSame;
     console.log(ok ? '✔ المُخرَج مطابق للمصادر' : '✘ المُخرَج يختلف عن المصادر — شغّل «node build.js»');
     process.exit(ok ? 0 : 1);
   }
@@ -239,14 +254,10 @@ function main() {
     fs.writeFileSync(b.stamp, fnv1a(b.out) + '\n', 'utf8');
   }
   // عامل الخدمة يحمل رقم الإصدار ليُبطل مخزن الإصدار السابق
-  const meta = readJson(path.join(SRC, 'meta.json'));
-  fs.writeFileSync(
-    path.join(ROOT, 'sw.js'),
-    lf(fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8')).replace('@@VERSION@@', meta.version),
-    'utf8'
-  );
+  fs.writeFileSync(swPath, swOut, 'utf8');
   if (readme !== readmeOld) fs.writeFileSync(README, readme, 'utf8');
 
+  console.log('بصمة البناء (BUILD): ' + BUILD);
   for (const b of built) {
     console.log('— ' + b.files.map(x => x.f).join(' و '));
     console.log('  بنود   : ' + b.data.clauses.length + ' (منها ' + b.data.clauses.filter(c => c.verbatim === true).length + ' حرفياً)');

@@ -3,12 +3,26 @@
 'use strict';
 
 const VERSION = '@@VERSION@@';
+// بصمة الصفحتين المبنيتين: تتغير مع كل بناء يغيّرهما ولو بقي رقم الإصدار،
+// فيتغير هذا الملف ويثبّت المتصفح عاملاً جديداً (وإلا بقي sw.js كما هو
+// وخُدم الهيكل القديم من المخزن بلا إشعار)
+const BUILD = '@@BUILD@@';
 // المخازن مشتركة بين كل مشاريع النطاق usama-kh75.github.io؛ بلا بادئة خاصة
 // قد يحذف هذا العامل هيكلَ تطبيقٍ آخر على النطاق نفسه أو يخلط صوره بصوره
 const APP = 'cic2025';
-const SHELL = APP + '-shell-v' + VERSION;   // الصفحة وملحقاتها، تتغير مع كل إصدار
+const SHELL = APP + '-shell-v' + VERSION + '-' + BUILD;   // الصفحة وملحقاتها، تتغير مع كل بناء
 const PAGES = APP + '-pages-v1';            // صور الصفحات، لا تتغير مع تغيّر البرنامج
 const FONTS = APP + '-fonts-v1';            // خطوط Google، لا تتغير لنفس الرابط
+
+// نفس دالة build.js بالضبط (FNV-1a على وحدات النص)
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
 
 // الهيكل وحده يُخزَّن تلقائياً — نحو ميغابايت واحد. أما صور الصفحات
 // فـ31 ميغابايت، ولا تُنزَّل إلا بطلب صريح من القارئ.
@@ -44,7 +58,11 @@ self.addEventListener('install', e => {
     if (!body.includes('"version": "' + VERSION + '"')) throw new Error('page is not version ' + VERSION);
     const oil = await fetch('./oil.html', { cache: 'reload' });
     if (!oil.ok) throw new Error('oil page unavailable');
-    if (!(await oil.clone().text()).includes('"version": "' + VERSION + '"')) throw new Error('oil page is not version ' + VERSION);
+    const oilBody = await oil.clone().text();
+    if (!oilBody.includes('"version": "' + VERSION + '"')) throw new Error('oil page is not version ' + VERSION);
+    // الصفحتان من البناء نفسه الذي يحمله هذا العامل: أثناء النشر قد يصل sw.js
+    // الجديد مع صفحة قديمة بالإصدار نفسه، فيُخزَّن القديم باسم الجديد
+    if (fnv1a(body + oilBody) !== BUILD) throw new Error('pages are not build ' + BUILD);
     // المخزن يُفتح بعد التحقق لا قبله: فتحه يُنشئه، وتثبيتٌ يُرفض أثناء النشر
     // كان يترك مخزناً فارغاً باسم الإصدار الجديد (كشفه اختبار tests/offline)
     const c = await caches.open(SHELL);

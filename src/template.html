@@ -1822,9 +1822,12 @@
          container scroll to every edge once it is larger — align/justify-center
          would pin the overflow out of reach */
       padding: 10px;
-      /* no double-tap page zoom: a double tap zooms the page image instead */
-      touch-action: manipulation;
+      /* لا تكبير للشاشة من المتصفح هنا، لا بالنقر المزدوج ولا بالإصبعين:
+         كلاهما يكبّر صورة الصفحة داخل النافذة (انظر معالج القرص في السكربت).
+         تكبير المتصفح للشاشة كلها كان يجمّدها على Android فلا تتحرك إلا بالرجوع */
+      touch-action: pan-x pan-y;
     }
+    .lightbox-modal { touch-action: pan-x pan-y; }
 
     .lightbox-body.pannable { cursor: grab; }
     .lightbox-body.panning { cursor: grabbing; user-select: none; }
@@ -2860,8 +2863,10 @@
     const ZOOMS = [1, 1.5, 2, 3, 4];
     const zoomInBtn = document.getElementById('zoomInBtn');
     const zoomOutBtn = document.getElementById('zoomOutBtn');
-    const nextZoom = () => ZOOMS.find(v => v > currentZoom + 1e-9) || ZOOMS[ZOOMS.length - 1];
-    const prevZoom = () => ZOOMS.slice().reverse().find(v => v < currentZoom - 1e-9) || ZOOMS[0];
+    // القرص بإصبعين يقف عند أي قيمة، فإن وقف قرب درجة (1.98 مثلاً) تخطّاها
+    // «+» إلى ما بعدها، وإلا كانت الضغطة قفزة لا تُرى
+    const nextZoom = () => ZOOMS.find(v => v > currentZoom + 0.05) || ZOOMS[ZOOMS.length - 1];
+    const prevZoom = () => ZOOMS.slice().reverse().find(v => v < currentZoom - 0.05) || ZOOMS[0];
 
     function syncZoomBtns() {
       const atMin = currentZoom <= ZOOMS[0], atMax = currentZoom >= ZOOMS[ZOOMS.length - 1];
@@ -3112,6 +3117,39 @@
       wheelAcc = 0;
       setZoom(z, e.clientX, e.clientY);
     }, { passive: false });
+
+    // القرص بإصبعين على الهاتف يكبّر صورة الصفحة نفسها، كما يفعل زر «+».
+    // كان المتصفح يكبّر الشاشة كلها بدلها، وعلى Android لا تتحرك تلك الشاشة
+    // المكبّرة فتتجمد الصورة حتى يُضغط الرجوع (بلاغ أسامة 2026-12-20).
+    // touch-action في الأنماط يُبعد قرص المتصفح، وهذا يأخذ مكانه.
+    let pinch = null, pinchFrame = 0;
+    const pinchSpan = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    lightbox.addEventListener('touchstart', e => {
+      pinch = e.touches.length === 2 ? { span: pinchSpan(e.touches) || 1, zoom: currentZoom } : null;
+    }, { passive: true });
+    lightbox.addEventListener('touchmove', e => {
+      if (!pinch || e.touches.length !== 2) return;
+      // إن بدأ المتصفح تحريكاً بالإصبع الأول قبل نزول الثاني فلا يُلغى،
+      // فنتركه يكمل بدل أن يتعارك تحريكه مع التكبير
+      if (!e.cancelable) { pinch = null; return; }
+      e.preventDefault();
+      const t = e.touches;
+      let z = pinch.zoom * pinchSpan(t) / pinch.span;
+      // قرب الطرفين يثبت على 1 أو 4، فلا يبقى «−» أو «+» مفعّلاً لقفزة لا تُرى،
+      // ولا يعدّ النقر المزدوج 1.04 تكبيراً فيصغّر بدل أن يكبّر
+      if (z < ZOOMS[0] + 0.05) z = ZOOMS[0];
+      if (z > ZOOMS[ZOOMS.length - 1] - 0.05) z = ZOOMS[ZOOMS.length - 1];
+      // النقطة بين الإصبعين تبقى مكانها، كما تبقى نقطة المؤشر مع العجلة
+      const x = (t[0].clientX + t[1].clientX) / 2, y = (t[0].clientY + t[1].clientY) / 2;
+      // إطار واحد لكل رسم: حركة الإصبعين أسرع من إعادة رسم صورة كبيرة
+      cancelAnimationFrame(pinchFrame);
+      // الإطار الأخير قد يأتي بعد رفع الإصبعين، ويُطبَّق ليبقى التكبير حيث وقفا،
+      // إلا إن أُغلقت النافذة في تلك اللحظة
+      pinchFrame = requestAnimationFrame(() => { if (lightbox.classList.contains('active')) setZoom(z, x, y); });
+    }, { passive: false });
+    const endPinch = e => { if (e.touches.length < 2) pinch = null; };
+    lightbox.addEventListener('touchend', endPinch);
+    lightbox.addEventListener('touchcancel', endPinch);
 
     // Drag a zoomed page with the mouse. Touch already pans natively.
     let pan = null, justPanned = false;
@@ -3373,7 +3411,17 @@
           showUpdateBar('🔄 يتوفر إصدار أحدث من الدليل (' + v + ')', [], true);
         }
       };
-      navigator.serviceWorker.addEventListener('controllerchange', compareWorker);
+      // الصفحة محكومة بعامل عند تحميلها؟ إن كان الجواب نعم ثم تبدّل العامل بآخر
+      // من الإصدار نفسه (بناء جديد بلا رفع الرقم) فالصفحة قديمة: اعرض التحديث.
+      // وفي أول تثبيت لا عامل سابق، فلا يظهر شيء.
+      const wasControlled = !!navigator.serviceWorker.controller;
+      const onControllerChange = async () => {
+        await compareWorker();
+        if (!wasControlled) return;
+        const v = await askVersion();
+        if (v === data.version) showUpdateBar('🔄 يتوفر تحديث للدليل', [], true);
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').then(reg => {
           swPending = false;

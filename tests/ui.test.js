@@ -105,6 +105,28 @@ async function run(dev, browser) {
     check('السهم الأيسر يقلّب إلى الصفحة التالية', await pg.$eval('#lightboxTitle', e => e.textContent) !== before);
   } else {
     check('أدوات الهاتف شريط سفلي ثابت', await pg.$eval('.lightbox-controls', e => getComputedStyle(e).position === 'fixed'));
+    // القرص بإصبعين يكبّر الصورة داخل النافذة لا الشاشة كلها: تكبير المتصفح
+    // للشاشة كان يجمّدها على Android حتى يُضغط الرجوع (بلاغ 2026-12-20)
+    await pg.keyboard.press('0');
+    check('المتصفح لا يكبّر الشاشة داخل النافذة',
+      await pg.$eval('#lightboxBody', e => getComputedStyle(e).touchAction === 'pan-x pan-y'));
+    const cdp = await pg.target().createCDPSession();
+    const c = await pg.$eval('#lightboxBody', e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([dx, dy], id) => ({ x: c.x + dx, y: c.y + dy, id })) });
+    await touch('touchStart', [[-30, 0], [30, 0]]);
+    for (let s = 1; s <= 8; s++) { await touch('touchMove', [[-30 - s * 12, 0], [30 + s * 12, 0]]); await sleep(30); }
+    await touch('touchEnd', []);
+    await sleep(200);
+    const pinched = await pg.evaluate(() => ({ zoom: currentZoom, vv: visualViewport.scale }));
+    check('القرص بإصبعين يكبّر الصورة والشاشة كما هي', pinched.zoom > 2 && pinched.vv === 1, pinched);
+    const at = await pg.$eval('#lightboxBody', e => [e.scrollLeft, e.scrollTop]);
+    await touch('touchStart', [[0, 80]]);
+    for (let s = 1; s <= 8; s++) { await touch('touchMove', [[0, 80 - s * 20]]); await sleep(30); }
+    await touch('touchEnd', []);
+    await sleep(400);
+    const moved = await pg.$eval('#lightboxBody', e => [e.scrollLeft, e.scrollTop]);
+    check('بعد القرص يتحرك السحب بإصبع واحد', moved[1] !== at[1], { at, moved });
+    await cdp.detach();
   }
   await pg.keyboard.press('Escape');
   await sleep(300);
