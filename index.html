@@ -27042,10 +27042,11 @@
       // الصفحة محكومة بعامل عند تحميلها؟ إن كان الجواب نعم ثم تبدّل العامل بآخر
       // من الإصدار نفسه (بناء جديد بلا رفع الرقم) فالصفحة قديمة: اعرض التحديث.
       // وفي أول تثبيت لا عامل سابق، فلا يظهر شيء.
-      const wasControlled = !!navigator.serviceWorker.controller;
+      let wasControlled = !!navigator.serviceWorker.controller;
       const onControllerChange = async () => {
         await compareWorker();
-        if (!wasControlled) return;
+        // أول تولٍّ لصفحة بلا عامل لا يُعلَن، وما بعده يُعلَن ما دامت مفتوحة
+        if (!wasControlled) { wasControlled = !!navigator.serviceWorker.controller; return; }
         const v = await askVersion();
         if (v === data.version) showUpdateBar('🔄 يتوفر تحديث للدليل', [], true);
       };
